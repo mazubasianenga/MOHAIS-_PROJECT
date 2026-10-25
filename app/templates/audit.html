@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="hint">A permanent record of who did what, and when. It cannot be edited or deleted. Showing the latest 200 entries.</p>
+<section class="card">
+  <div class="table-wrap">
+    <table class="table-stack">
+      <thead><tr><th scope="col">Time (UTC)</th><th scope="col">User</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Detail</th><th scope="col">IP</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td data-label="Time">{{ r['ts'] }}</td>
+          <td data-label="User">{{ r['username'] or '-' }}</td>
+          <td data-label="Action"><span class="badge {% if r['action'] in ('access_denied', 'login_failed', 'upload_rejected', 'ocr_failed') %}badge-warn{% endif %}">{{ r['action'] }}</span></td>
+          <td data-label="Target">{{ r['target'] or '-' }}</td>
+          <td data-label="Detail">{{ r['detail'] or '-' }}</td>
+          <td data-label="IP">{{ r['ip'] or '-' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">No entries yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

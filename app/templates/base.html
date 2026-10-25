@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}MoHAIS{% endblock %} | MoHAIS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+ <div class="header-inner">
+  <div class="header-row">
+    <a class="brand" href="{{ url_for('auth.index') }}">MoHAIS<small>Clinic 1 prototype. Fictional data only</small></a>
+    {% if current_user %}
+    <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    {% endif %}
+  </div>
+  {% if current_user %}
+  <nav class="site-nav" id="site-nav" aria-label="Main">
+    {% if can('view_documents') %}<a href="{{ url_for('documents.list_documents') }}">Documents</a>{% endif %}
+    {% if can('view_audit') %}<a href="{{ url_for('auditlog.show') }}">Audit log</a>{% endif %}
+    <span class="who">{{ current_user['username'] }} ({{ current_user['role'] }})</span>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-light" type="submit">Log out</button>
+    </form>
+  </nav>
+  {% endif %}
+ </div>
+</header>
+<main id="main">{% block content %}{% endblock %}</main>
+<footer class="site-footer">Every action on this system is recorded.</footer>
+</body>
+</html>

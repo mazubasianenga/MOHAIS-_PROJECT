@@ -1,0 +1,4 @@
+{# Small reusable pieces #}
+{% macro status_badge(status) -%}
+<span class="badge badge-{{ status }}">{{ status | replace('_', ' ') }}</span>
+{%- endmacro %}

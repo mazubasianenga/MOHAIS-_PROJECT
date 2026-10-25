@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ error.code }}{% endblock %}
+{% block content %}
+<div class="card narrow center">
+  <h1>{{ error.code }}: {{ error.name }}</h1>
+  <p>{% if error.code == 403 %}Your role does not allow this action. The attempt has been recorded.
+     {% elif error.code == 404 %}We could not find that page or document.
+     {% elif error.code == 413 %}That file is too large. The limit is 10 MB.
+     {% elif error.code == 400 %}The request could not be checked. Go back, reload the page and try again.
+     {% else %}Something went wrong. Please go back and try again.{% endif %}</p>
+  <a class="btn" href="{{ url_for('auth.index') }}">Back to start</a>
+</div>
+{% endblock %}

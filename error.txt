@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import app
+  File "C:\Users\USER\Desktop\mohais-project\app\__init__.py", line 4, in <module>
+    from . import auth, auditlog, documents, model, security
+ImportError: cannot import name 'documents' from 'app' (consider renaming 'C:\\Users\\USER\\Desktop\\mohais-project\\app\\__init__.py' if it has the same name as a library you intended to import)

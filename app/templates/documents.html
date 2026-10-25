@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<h1>Documents</h1>
+{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+
+<section class="stats" aria-label="Summary of the latest documents">
+  <div class="stat"><strong>{{ documents | length }}</strong><span>Listed</span></div>
+  <div class="stat"><strong>{{ documents | selectattr('status', 'equalto', 'needs_review') | list | length }}</strong><span>Need review</span></div>
+  <div class="stat"><strong>{{ documents | selectattr('status', 'equalto', 'failed') | list | length }}</strong><span>Failed</span></div>
+</section>
+
+{% if can('upload') %}
+<section class="card" aria-labelledby="upload-heading">
+  <h2 id="upload-heading">Upload a scanned document</h2>
+  <form id="upload-form" method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data" data-max-bytes="10485760">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="source">Data source</label>
+      <select id="source" name="source">
+        {% for key, label in sources.items() %}
+        <option value="{{ key }}">{{ label }}{% if key not in allowed %} (not approved yet){% endif %}</option>
+        {% endfor %}
+      </select></div>
+    <div class="field"><label for="scan">Scan (PNG, JPEG or TIFF, up to 10 MB)</label>
+      <input id="scan" type="file" name="scan" accept="image/png,image/jpeg,image/tiff" required></div>
+    <div id="upload-message" class="hint" aria-live="polite"></div>
+    <img id="upload-preview" class="preview" alt="Preview of the chosen file" hidden>
+    <button class="btn" type="submit" data-label="Upload and read text">Upload and read text</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="list-heading">
+  <h2 id="list-heading">Latest documents</h2>
+  <div class="table-wrap">
+    <table class="table-stack">
+      <thead><tr><th scope="col">ID</th><th scope="col">File</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Uploaded (UTC)</th></tr></thead>
+      <tbody>
+      {% for d in documents %}
+        <tr>
+          <td data-label="ID"><a href="{{ url_for('documents.show', doc_id=d['id']) }}">Open {{ d['id'] }}</a></td>
+          <td data-label="File">{{ d['original_name'] }}</td>
+          <td data-label="Source">{{ d['source'] }}</td>
+          <td data-label="Status">{{ status_badge(d['status']) }}</td>
+          <td data-label="Uploaded">{{ d['created_at'] }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5">No documents yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

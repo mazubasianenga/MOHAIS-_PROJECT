@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Document {{ doc['id'] }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('documents.list_documents') }}">&larr; Back to documents</a>
+<h1>Document {{ doc['id'] }} {{ status_badge(doc['status']) }}</h1>
+
+{% if doc['error'] %}<div class="alert alert-error" role="alert">{{ doc['error'] }}</div>{% endif %}
+{% if flagged and doc['status'] == 'needs_review' %}
+<div class="alert alert-warn" role="status">{{ flagged | length }} item(s) need verification. Compare them with the original scan. Nothing has been changed automatically.</div>
+{% endif %}
+
+<div class="split">
+  {% if can('view_original') %}
+  <section class="card sticky" aria-labelledby="scan-heading">
+    <h2 id="scan-heading">Original scan</h2>
+    <img class="scan" src="{{ url_for('documents.original', doc_id=doc['id']) }}" alt="Original scanned document {{ doc['id'] }}">
+    <p><a href="{{ url_for('documents.original', doc_id=doc['id']) }}" target="_blank" rel="noopener">Open full size in a new tab</a></p>
+  </section>
+  {% endif %}
+
+  <div>
+    <section class="card" aria-labelledby="info-heading">
+      <h2 id="info-heading">Details</h2>
+      <dl class="meta">
+        <dt>File</dt><dd>{{ doc['original_name'] }}</dd>
+        <dt>Source</dt><dd>{{ doc['source'] }}</dd>
+        <dt>Uploaded (UTC)</dt><dd>{{ doc['created_at'] }}</dd>
+        <dt>Average confidence</dt><dd>{% if doc['mean_confidence'] is not none %}{{ (doc['mean_confidence'] * 100) | round(0) | int }}%{% else %}-{% endif %}</dd>
+        <dt>Fingerprint (SHA-256)</dt><dd><code>{{ doc['sha256'] }}</code></dd>
+      </dl>
+    </section>
+
+    <section class="card" aria-labelledby="flag-heading">
+      <h2 id="flag-heading">Needs verification</h2>
+      <div class="table-wrap">
+        <table class="table-stack">
+          <thead><tr><th scope="col">Text read</th><th scope="col">Confidence</th><th scope="col">Why flagged</th></tr></thead>
+          <tbody>
+          {% for f in flagged %}
+            <tr class="flag">
+              <td data-label="Text read">{{ f['text'] }}</td>
+              <td data-label="Confidence">{% if f['confidence'] is not none %}<meter min="0" max="1" low="0.5" high="0.8" optimum="1" value="{{ f['confidence'] }}"></meter> {{ (f['confidence'] * 100) | round(0) | int }}%{% else %}-{% endif %}</td>
+              <td data-label="Why flagged">{{ f['reason'] }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3">Nothing flagged.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="text-heading">
+      <h2 id="text-heading">Text read by OCR</h2>
+      {% if text is not none %}<pre class="ocr">{{ text }}</pre>{% else %}<p>No text available.</p>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
