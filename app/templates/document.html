@@ -2,20 +2,27 @@
 {% from "_macros.html" import status_badge %}
 {% block title %}Document {{ doc['id'] }}{% endblock %}
 {% block content %}
+{% set field_labels = {'full_name': 'Name', 'nrc_number': 'NRC number', 'date': 'Date', 'place': 'Place'} %}
+{% set field_flags = fields | selectattr('needs_review') | list | length %}
 <a class="back" href="{{ url_for('documents.list_documents') }}">&larr; Back to documents</a>
 <h1>Document {{ doc['id'] }} {{ status_badge(doc['status']) }}</h1>
 
 {% if doc['error'] %}<div class="alert alert-error" role="alert">{{ doc['error'] }}</div>{% endif %}
-{% if flagged and doc['status'] == 'needs_review' %}
-<div class="alert alert-warn" role="status">{{ flagged | length }} item(s) need verification. Compare them with the original scan. Nothing has been changed automatically.</div>
+{% if doc['status'] == 'needs_review' %}
+<div class="alert alert-warn" role="status">{{ flagged | length }} word(s) and {{ field_flags }} field(s) need verification. Compare them with the original scan. Nothing has been changed automatically.</div>
 {% endif %}
 
 <div class="split">
   {% if can('view_original') %}
   <section class="card sticky" aria-labelledby="scan-heading">
     <h2 id="scan-heading">Original scan</h2>
+    {% if doc['content_type'] in ('application/pdf', 'image/tiff') %}
+    <p class="hint">This file type may not display inside the page. Open it in a new tab and compare it with the text.</p>
+    <p><a class="btn" href="{{ url_for('documents.original', doc_id=doc['id']) }}" target="_blank" rel="noopener">Open original {{ 'PDF' if doc['content_type'] == 'application/pdf' else 'scan' }} in a new tab</a></p>
+    {% else %}
     <img class="scan" src="{{ url_for('documents.original', doc_id=doc['id']) }}" alt="Original scanned document {{ doc['id'] }}">
     <p><a href="{{ url_for('documents.original', doc_id=doc['id']) }}" target="_blank" rel="noopener">Open full size in a new tab</a></p>
+    {% endif %}
   </section>
   {% endif %}
 
@@ -29,6 +36,27 @@
         <dt>Average confidence</dt><dd>{% if doc['mean_confidence'] is not none %}{{ (doc['mean_confidence'] * 100) | round(0) | int }}%{% else %}-{% endif %}</dd>
         <dt>Fingerprint (SHA-256)</dt><dd><code>{{ doc['sha256'] }}</code></dd>
       </dl>
+    </section>
+
+    <section class="card" aria-labelledby="fields-heading">
+      <h2 id="fields-heading">Fields found</h2>
+      <p class="hint">Saved exactly as OCR read them. Nothing is corrected automatically.</p>
+      <div class="table-wrap">
+        <table class="table-stack">
+          <thead><tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">Check</th></tr></thead>
+          <tbody>
+          {% for f in fields %}
+            <tr{% if f['needs_review'] %} class="flag"{% endif %}>
+              <td data-label="Field">{{ field_labels.get(f['field_name'], f['field_name']) }}</td>
+              <td data-label="Value">{{ f['value'] or '(not found)' }}</td>
+              <td data-label="Check">{% if f['needs_review'] %}Needs checking: {{ f['review_reason'] }}{% else %}Not flagged{% endif %}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3">No fields were read.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="flag-heading">

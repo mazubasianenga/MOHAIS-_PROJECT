@@ -7,6 +7,7 @@ from PIL import Image
 from . import ocr
 from .audit import record
 from .auth import permission_required
+from .fields import extract_fields
 from .model import get_db
 from .validation import find_review_items
 
@@ -26,7 +27,22 @@ def allowed_sources():
     return allowed
 
 
+def _is_real_pdf(data):
+    """A PDF must be openable and have at least one page. Needs the pypdfium2 library."""
+    try:
+        import pypdfium2
+        pdf = pypdfium2.PdfDocument(data)
+        try:
+            return len(pdf) > 0
+        finally:
+            pdf.close()
+    except Exception:
+        return False
+
+
 def _identify(data):
+    if data.startswith(b"%PDF-"):                             # PDF files start with these five characters
+        return ("application/pdf", ".pdf") if _is_real_pdf(data) else None
     for signature, mime, ext in SIGNATURES:
         if data.startswith(signature):
             try:
@@ -62,8 +78,8 @@ def upload():
     data = file.read()
     kind = _identify(data)
     if kind is None:
-        record("upload_rejected", detail="not a valid PNG, JPEG or TIFF image")
-        return _page("Only PNG, JPEG or TIFF images are accepted for now.", 415)
+        record("upload_rejected", detail="not a valid PNG, JPEG, TIFF or PDF file")
+        return _page("Only PNG, JPEG, TIFF or PDF files are accepted for now.", 415)
     mime, ext = kind
 
     stored_name = uuid.uuid4().hex + ext                    # random name: the user cannot choose where it goes
@@ -82,7 +98,7 @@ def upload():
 
 
 def _process(doc_id, path):
-    """Run OCR, flag doubtful words, and save the results."""
+    """Run OCR, flag doubtful words, pick out the fields, and save everything."""
     db = get_db()
     try:
         result = ocr.extract(path)
@@ -92,13 +108,23 @@ def _process(doc_id, path):
         record("ocr_failed", target=f"document:{doc_id}", detail=str(exc)[:300], system=True)
         return
     items = find_review_items(result["words"], current_app.config["CONFIDENCE_THRESHOLD"])
+    fields = extract_fields(result["text"], result["words"], current_app.config)
+    needs_check = bool(items) or any(f["needs_review"] for f in fields)
+
     db.execute("INSERT INTO ocr_results (document_id, text) VALUES (?, ?)", (doc_id, result["text"]))
     db.executemany("INSERT INTO flagged_items (document_id, text, confidence, reason) VALUES (?, ?, ?, ?)",
                    [(doc_id, i["text"], i["confidence"], i["reason"]) for i in items])
+    db.executemany("INSERT INTO document_fields (document_id, field_name, value, confidence, needs_review, review_reason)"
+                   " VALUES (?, ?, ?, ?, ?, ?)",
+                   [(doc_id, f["field_name"], f["value"], f["confidence"], f["needs_review"], f["review_reason"])
+                    for f in fields])
+    db.execute("INSERT INTO search_index (document_id, content) VALUES (?, ?)", (doc_id, result["text"]))
     db.execute("UPDATE documents SET status = ?, mean_confidence = ? WHERE id = ?",
-               ("needs_review" if items else "processed", result["mean_confidence"], doc_id))
+               ("needs_review" if needs_check else "processed", result["mean_confidence"], doc_id))
     db.commit()
     record("ocr_complete", target=f"document:{doc_id}", detail=f"words={len(result['words'])}, flagged={len(items)}", system=True)
+    record("fields_extracted", target=f"document:{doc_id}",
+           detail=f"fields={len(fields)}, need_review={sum(f['needs_review'] for f in fields)}", system=True)
 
 
 def _get_document(doc_id):
@@ -115,8 +141,10 @@ def show(doc_id):
     db = get_db()
     text = db.execute("SELECT text FROM ocr_results WHERE document_id = ?", (doc_id,)).fetchone()
     flagged = db.execute("SELECT text, confidence, reason FROM flagged_items WHERE document_id = ?", (doc_id,)).fetchall()
+    fields = db.execute("SELECT field_name, value, confidence, needs_review, review_reason FROM document_fields"
+                        " WHERE document_id = ? ORDER BY id", (doc_id,)).fetchall()
     record("view_document", target=f"document:{doc_id}")
-    return render_template("document.html", doc=doc, text=text["text"] if text else None, flagged=flagged)
+    return render_template("document.html", doc=doc, text=text["text"] if text else None, flagged=flagged, fields=fields)
 
 
 @bp.get("/documents/<int:doc_id>/original")

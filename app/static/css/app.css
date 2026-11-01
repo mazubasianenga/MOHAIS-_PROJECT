@@ -4,12 +4,14 @@
   --navy:#0b2545; --btn:#0a7a73; --btn-hover:#08605b; --on-btn:#fff; --focus:#2f6fde;
   --green-bg:#e3f6f3; --green:#0a6f68; --amber-bg:#fff4d6; --amber:#8a5d00;
   --red-bg:#fde8e6; --red:#b3261e; --grey-bg:#e8ecf0; --radius:10px;
+  --mark-bg:#fde68a; --mark-text:#1f2933;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg:#0f1720; --surface:#18222e; --text:#e6ebf0; --muted:#a3b3c2; --line:#2b3947;
     --btn:#2ac4b8; --btn-hover:#5fe0d3; --on-btn:#08201e; --focus:#8ab4ff;
     --green-bg:#12332f; --green:#5fe0d3; --amber-bg:#3a2f12; --amber:#f4b942;
-    --red-bg:#3b1a18; --red:#ff8a80; --grey-bg:#26323f; }
+    --red-bg:#3b1a18; --red:#ff8a80; --grey-bg:#26323f;
+    --mark-bg:#6b4e00; --mark-text:#fff4d6; }
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -94,6 +96,18 @@ pre.ocr { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); pa
 meter { width:80px; vertical-align:middle; }
 .back { display:inline-block; margin-bottom:.75rem; min-height:44px; line-height:44px; }
 
+/* Search page */
+mark { background:var(--mark-bg); color:var(--mark-text); padding:0 .15em; border-radius:3px; }
+.search-forms { display:grid; grid-template-columns:1fr; gap:1rem; margin-bottom:1rem; }
+.search-forms .card { margin-bottom:0; }
+.check { display:flex; align-items:center; gap:.6rem; font-weight:400; min-height:44px; }
+.check input { width:1.25rem; height:1.25rem; flex:0 0 auto; }
+.result h3 { margin-bottom:.25rem; }
+.result .snippet { margin:.5rem 0; overflow-wrap:anywhere; }
+.result-fields { list-style:none; padding:0; margin:.5rem 0 1rem; display:grid; grid-template-columns:1fr; gap:.15rem; }
+.result-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.needs-check { color:var(--amber); font-weight:700; }
+
 /* Login and error pages */
 .narrow { max-width:420px; margin:2rem auto; }
 .center { text-align:center; }
@@ -110,5 +124,7 @@ meter { width:80px; vertical-align:middle; }
 @media (min-width: 960px) {
   .split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; align-items:start; }
   .sticky { position:sticky; top:1rem; }
+  .search-forms { grid-template-columns:repeat(3,1fr); }
+  .result-fields { grid-template-columns:1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }

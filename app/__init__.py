@@ -1,7 +1,7 @@
 """Builds the application and connects all the parts together."""
 from pathlib import Path
 from flask import Flask
-from . import auth, auditlog, documents, model, security
+from . import auth, auditlog, documents, model, search, security
 from .config import Config
 
 
@@ -19,6 +19,7 @@ def create_app(test_config=None):
     app.register_blueprint(auth.bp)
     app.register_blueprint(documents.bp)
     app.register_blueprint(auditlog.bp)
+    app.register_blueprint(search.bp)
 
     with app.app_context():
         model.init_db()

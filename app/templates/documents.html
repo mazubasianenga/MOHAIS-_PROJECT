@@ -3,29 +3,35 @@
 {% block title %}Documents{% endblock %}
 {% block content %}
 <h1>Documents</h1>
+
 {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
 
-<section class="stats" aria-label="Summary of the latest documents">
-  <div class="stat"><strong>{{ documents | length }}</strong><span>Listed</span></div>
-  <div class="stat"><strong>{{ documents | selectattr('status', 'equalto', 'needs_review') | list | length }}</strong><span>Need review</span></div>
+<div class="stats">
+  <div class="stat"><strong>{{ documents | length }}</strong><span>Shown</span></div>
+  <div class="stat"><strong>{{ documents | selectattr('status', 'equalto', 'needs_review') | list | length }}</strong><span>Need checking</span></div>
   <div class="stat"><strong>{{ documents | selectattr('status', 'equalto', 'failed') | list | length }}</strong><span>Failed</span></div>
-</section>
+</div>
 
 {% if can('upload') %}
 <section class="card" aria-labelledby="upload-heading">
-  <h2 id="upload-heading">Upload a scanned document</h2>
-  <form id="upload-form" method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data" data-max-bytes="10485760">
+  <h2 id="upload-heading">Upload a document</h2>
+  <p class="hint">PNG, JPEG, TIFF or PDF, up to {{ (config['MAX_CONTENT_LENGTH'] / 1048576) | int }} MB. The text is read automatically and doubtful items are flagged for a person to check.</p>
+  <form id="upload-form" method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data" data-max-bytes="{{ config['MAX_CONTENT_LENGTH'] }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field"><label for="source">Data source</label>
+    <div class="field">
+      <label for="source">Data source</label>
       <select id="source" name="source">
         {% for key, label in sources.items() %}
-        <option value="{{ key }}">{{ label }}{% if key not in allowed %} (not approved yet){% endif %}</option>
+        <option value="{{ key }}"{% if key not in allowed %} disabled{% endif %}>{{ label }}{% if key not in allowed %} (not approved yet){% endif %}</option>
         {% endfor %}
-      </select></div>
-    <div class="field"><label for="scan">Scan (PNG, JPEG or TIFF, up to 10 MB)</label>
-      <input id="scan" type="file" name="scan" accept="image/png,image/jpeg,image/tiff" required></div>
-    <div id="upload-message" class="hint" aria-live="polite"></div>
-    <img id="upload-preview" class="preview" alt="Preview of the chosen file" hidden>
+      </select>
+    </div>
+    <div class="field">
+      <label for="scan">Scan</label>
+      <input id="scan" type="file" name="scan" accept=".png,.jpg,.jpeg,.tif,.tiff,.pdf,image/png,image/jpeg,image/tiff,application/pdf" required>
+      <img id="upload-preview" class="preview" alt="Preview of the chosen file" hidden>
+      <div id="upload-message" class="hint" aria-live="polite"></div>
+    </div>
     <button class="btn" type="submit" data-label="Upload and read text">Upload and read text</button>
   </form>
 </section>
@@ -35,13 +41,13 @@
   <h2 id="list-heading">Latest documents</h2>
   <div class="table-wrap">
     <table class="table-stack">
-      <thead><tr><th scope="col">ID</th><th scope="col">File</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Uploaded (UTC)</th></tr></thead>
+      <thead><tr><th scope="col">No.</th><th scope="col">File</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Uploaded (UTC)</th></tr></thead>
       <tbody>
       {% for d in documents %}
         <tr>
-          <td data-label="ID"><a href="{{ url_for('documents.show', doc_id=d['id']) }}">Open {{ d['id'] }}</a></td>
-          <td data-label="File">{{ d['original_name'] }}</td>
-          <td data-label="Source">{{ d['source'] }}</td>
+          <td data-label="No."><a href="{{ url_for('documents.show', doc_id=d['id']) }}">{{ d['id'] }}</a></td>
+          <td data-label="File"><a href="{{ url_for('documents.show', doc_id=d['id']) }}">{{ d['original_name'] }}</a></td>
+          <td data-label="Source">{{ sources.get(d['source'], d['source']) }}</td>
           <td data-label="Status">{{ status_badge(d['status']) }}</td>
           <td data-label="Uploaded">{{ d['created_at'] }}</td>
         </tr>

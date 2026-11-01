@@ -57,6 +57,24 @@ CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
+
+
+-- Fields picked out of the OCR text (name, NRC number, date, place). One row per field.
+CREATE TABLE IF NOT EXISTS document_fields (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    document_id INTEGER NOT NULL REFERENCES documents(id),
+    field_name TEXT NOT NULL,             -- full_name, nrc_number, date or place
+    value TEXT NOT NULL,                  -- exactly as found in the OCR text; never corrected
+    confidence REAL,                      -- how sure OCR was about these words (empty if unknown)
+    needs_review INTEGER NOT NULL DEFAULT 0,   -- 1 = a person must check this field
+    review_reason TEXT                    -- why it was flagged
+);
+CREATE INDEX IF NOT EXISTS idx_fields_document ON document_fields(document_id);
+CREATE INDEX IF NOT EXISTS idx_fields_lookup ON document_fields(field_name, value);
+
+
+-- The search index (SQLite full-text search). It lets us find words in thousands of documents quickly.
+CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(content, document_id UNINDEXED);
 """
 
 ROLES = ("officer", "reviewer", "auditor")

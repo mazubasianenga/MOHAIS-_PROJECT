@@ -21,7 +21,7 @@
   var message = document.getElementById("upload-message");
   var preview = document.getElementById("upload-preview");
   var maxBytes = Number(form.dataset.maxBytes);
-  var okTypes = ["image/png", "image/jpeg", "image/tiff"];
+  var okTypes = ["image/png", "image/jpeg", "image/tiff", "application/pdf"];
   var previewUrl = null;
 
   function say(text, isError) {
@@ -38,14 +38,16 @@
     clearPreview();
     var file = input.files[0];
     if (!file) { say("", false); return; }
-    var goodName = /\.(png|jpe?g|tiff?)$/i.test(file.name);
+    var goodName = /\.(png|jpe?g|tiff?|pdf)$/i.test(file.name);
     if (!goodName && okTypes.indexOf(file.type) === -1) {
-      input.value = ""; say("Please choose a PNG, JPEG or TIFF image.", true); return;
+      input.value = ""; say("Please choose a PNG, JPEG, TIFF or PDF file.", true); return;
     }
     if (file.size > maxBytes) {
       input.value = ""; say("That file is larger than " + Math.round(maxBytes / 1048576) + " MB.", true); return;
     }
-    say(file.name + " (" + Math.max(1, Math.round(file.size / 1024)) + " KB) is ready to upload.", false);
+    var isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    say(file.name + " (" + Math.max(1, Math.round(file.size / 1024)) + " KB) is ready to upload." +
+        (isPdf ? " PDFs with many pages can take longer to read." : ""), false);
     if (file.type === "image/png" || file.type === "image/jpeg") {
       previewUrl = URL.createObjectURL(file);
       preview.src = previewUrl;

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Search records{% endblock %}
+{% block content %}
+<h1>Search records</h1>
+{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+
+<div class="search-forms">
+  <section class="card">
+    <h2>Keyword search</h2>
+    <p class="hint">Type words from the record, or an NRC number.</p>
+    <form method="get" action="{{ url_for('search.page') }}">
+      <input type="hidden" name="mode" value="keyword">
+      <div class="field">
+        <label for="kw">Words or NRC number</label>
+        <input id="kw" name="q" value="{{ q if mode == 'keyword' else '' }}" maxlength="300" autocomplete="off">
+      </div>
+      <button class="btn" type="submit">Search</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Search by topic</h2>
+    <p class="hint">Choose a place and/or a year. Leave both empty to list the newest records.</p>
+    <form method="get" action="{{ url_for('search.page') }}">
+      <input type="hidden" name="mode" value="topic">
+      <div class="field">
+        <label for="pl">Place</label>
+        <select id="pl" name="place">
+          <option value="">Any place</option>
+          {% for p in places %}<option value="{{ p }}" {{ 'selected' if mode == 'topic' and p == place else '' }}>{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="yr">Year</label>
+        <input id="yr" name="year" value="{{ year if mode == 'topic' else '' }}" maxlength="4" inputmode="numeric" placeholder="1980" autocomplete="off">
+      </div>
+      <label class="check"><input type="checkbox" name="review" value="1" {{ 'checked' if only_review and mode == 'topic' else '' }}> Only records that need checking</label>
+      <button class="btn" type="submit" name="go" value="1">Show records</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Ask in your own words</h2>
+    <p class="hint">For example: records for a Banda registered in Ndola around 1980.</p>
+    <form method="get" action="{{ url_for('search.page') }}">
+      <input type="hidden" name="mode" value="natural">
+      <div class="field">
+        <label for="nl">Your question</label>
+        <input id="nl" name="q" value="{{ q if mode == 'natural' else '' }}" maxlength="300" autocomplete="off">
+      </div>
+      <button class="btn" type="submit">Ask</button>
+    </form>
+  </section>
+</div>
+
+{% if searched %}
+<section aria-live="polite">
+  <h2>Results</h2>
+  {% if understood %}<p class="hint">I searched for: {{ understood | join('; ') }}</p>{% endif %}
+  <p><strong>{{ results | length }} record(s) found</strong> in {{ elapsed_ms }} ms.</p>
+  {% for r in results %}
+  <article class="card result">
+    <h3><a href="{{ url_for('documents.show', doc_id=r.id) }}">{{ r.name }}</a>
+      {{ status_badge(r.status) }}</h3>
+    <p class="snippet">{{ r.snippet }}</p>
+    <ul class="result-fields">
+      {% for key, label in [('full_name', 'Name'), ('nrc_number', 'NRC number'), ('date', 'Date'), ('place', 'Place')] %}
+        {% set f = r.fields.get(key) %}
+        {% if f %}<li><strong>{{ label }}:</strong> {{ f.value or '(not found)' }}{% if f.needs_review %} <span class="needs-check">(needs checking)</span>{% endif %}</li>{% endif %}
+      {% endfor %}
+    </ul>
+    <div class="result-actions">
+      <a class="btn" href="{{ url_for('documents.show', doc_id=r.id) }}">Open record</a>
+      {% if can('view_original') %}<a class="btn" href="{{ url_for('documents.original', doc_id=r.id) }}" target="_blank" rel="noopener">Open original scan</a>{% endif %}
+    </div>
+  </article>
+  {% else %}
+  <div class="alert alert-warn">No records matched. Check the spelling, or try fewer words.</div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}
