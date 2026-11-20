@@ -2,7 +2,15 @@
 {% from "_macros.html" import status_badge %}
 {% block title %}Document {{ doc['id'] }}{% endblock %}
 {% block content %}
-{% set field_labels = {'full_name': 'Name', 'nrc_number': 'NRC number', 'date': 'Date', 'place': 'Place'} %}
+{% set field_labels = {
+    'nrc_number': 'NRC Number',
+    'full_name': 'Name',
+    'date': 'Date of Birth',
+    'place': 'Place of Birth',
+    'residential_address': 'Residential Address',
+    'registration_date': 'Registration Date',
+    'place_of_registration': 'Place of Registration'
+} %}
 {% set field_flags = fields | selectattr('needs_review') | list | length %}
 <a class="back" href="{{ url_for('documents.list_documents') }}">&larr; Back to documents</a>
 <h1>Document {{ doc['id'] }} {{ status_badge(doc['status']) }}</h1>
@@ -59,30 +67,40 @@
       </div>
     </section>
 
-    <section class="card" aria-labelledby="flag-heading">
-      <h2 id="flag-heading">Needs verification</h2>
-      <div class="table-wrap">
-        <table class="table-stack">
-          <thead><tr><th scope="col">Text read</th><th scope="col">Confidence</th><th scope="col">Why flagged</th></tr></thead>
-          <tbody>
-          {% for f in flagged %}
-            <tr class="flag">
-              <td data-label="Text read">{{ f['text'] }}</td>
-              <td data-label="Confidence">{% if f['confidence'] is not none %}<meter min="0" max="1" low="0.5" high="0.8" optimum="1" value="{{ f['confidence'] }}"></meter> {{ (f['confidence'] * 100) | round(0) | int }}%{% else %}-{% endif %}</td>
-              <td data-label="Why flagged">{{ f['reason'] }}</td>
-            </tr>
-          {% else %}
-            <tr><td colspan="3">Nothing flagged.</td></tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
 
     <section class="card" aria-labelledby="text-heading">
-      <h2 id="text-heading">Text read by OCR</h2>
-      {% if text is not none %}<pre class="ocr">{{ text }}</pre>{% else %}<p>No text available.</p>{% endif %}
-    </section>
+  <h2 id="text-heading">Extracted Record</h2>
+
+  <div class="record-heading">
+    <h3>REPUBLIC OF ZAMBIA</h3>
+    <h4>APPLICATION FOR NATIONAL REGISTRATION</h4>
   </div>
-</div>
-{% endblock %}
+
+  <div class="extracted-record">
+      {% set display_fields = [
+         ('nrc_number', 'NRC Number'),
+         ('full_name', 'Name'),
+         ('date', 'Date of Birth'),
+         ('place', 'Place of Birth'),
+         ('residential_address', 'Residential Address'),
+         ('registration_date', 'Registration Date'),
+         ('place_of_registration', 'Place of Registration')
+      ] %}
+
+    {% for field_name, label in display_fields %}
+      {% set field = fields | selectattr('field_name', 'equalto', field_name) | first | default(none) %}
+
+      <div class="record-field">
+        <strong>{{ label }}</strong>
+
+        <span>{{ field['value'] if field and field['value'] else 'Not found' }}</span>
+
+        {% if not field or not field['value'] or field['needs_review'] %}
+          <span class="field-check">Needs checking</span>
+        {% else %}
+          <span class="field-ready">Ready for verification</span>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</section>{% endblock %}

@@ -1,61 +1,304 @@
 {% extends "base.html" %}
 {% from "_macros.html" import status_badge %}
-{% block title %}Documents{% endblock %}
+
+{% block title %}
+    {% if view == "dashboard" %}
+        Dashboard
+    {% elif view == "all" %}
+        All Documents
+    {% else %}
+        Needs Verification
+    {% endif %}
+{% endblock %}
+
 {% block content %}
-<h1>Documents</h1>
 
-{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+<div class="page-container">
 
-<div class="stats">
-  <div class="stat"><strong>{{ documents | length }}</strong><span>Shown</span></div>
-  <div class="stat"><strong>{{ documents | selectattr('status', 'equalto', 'needs_review') | list | length }}</strong><span>Need checking</span></div>
-  <div class="stat"><strong>{{ documents | selectattr('status', 'equalto', 'failed') | list | length }}</strong><span>Failed</span></div>
+    <section class="page-heading">
+        <div>
+            <p class="eyebrow">REPUBLIC OF ZAMBIA</p>
+
+            {% if view == "dashboard" %}
+                <h1>Records Management Dashboard</h1>
+                <p class="page-description">
+                    Manage, process and verify historical national registration records.
+                </p>
+            {% elif view == "all" %}
+                <h1>All Documents</h1>
+                <p class="page-description">
+                    Browse all documents uploaded into RecordLink.
+                </p>
+            {% else %}
+                <h1>Needs Verification</h1>
+                <p class="page-description">
+                    Records requiring further human verification.
+                </p>
+            {% endif %}
+        </div>
+
+        <div class="institution-label">
+            <span class="institution-name">RecordLink</span>
+            <span class="institution-subtitle">National Registration Records</span>
+        </div>
+    </section>
+
+    {% if error %}
+        <div class="alert alert-error" role="alert">
+            {{ error }}
+        </div>
+    {% endif %}
+
+
+    {% if view == "dashboard" %}
+
+    <section class="stats-grid" aria-label="Document statistics">
+
+        <div class="stat-card">
+            <span class="stat-label">Total Documents</span>
+            <strong>{{ stats['total'] or 0 }}</strong>
+            <span class="stat-description">All uploaded records</span>
+        </div>
+
+        <div class="stat-card">
+            <span class="stat-label">Processed</span>
+            <strong>{{ stats['processed'] or 0 }}</strong>
+            <span class="stat-description">Successfully processed</span>
+        </div>
+
+        <div class="stat-card stat-review">
+            <span class="stat-label">Needs Verification</span>
+            <strong>{{ stats['needs_review'] or 0 }}</strong>
+            <span class="stat-description">Awaiting human review</span>
+        </div>
+
+        <div class="stat-card stat-failed">
+            <span class="stat-label">Failed</span>
+            <strong>{{ stats['failed'] or 0 }}</strong>
+            <span class="stat-description">Processing unsuccessful</span>
+        </div>
+
+    </section>
+
+
+    <section class="quick-actions" aria-label="Document navigation">
+
+        <a class="action-card" href="{{ url_for('documents.all_documents') }}">
+            <span class="action-icon" aria-hidden="true">▤</span>
+            <span>
+                <strong>All Documents</strong>
+                <small>View every uploaded record</small>
+            </span>
+            <span class="action-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <a class="action-card" href="{{ url_for('documents.needs_verification') }}">
+            <span class="action-icon" aria-hidden="true">✓</span>
+            <span>
+                <strong>Needs Verification</strong>
+                <small>Review records flagged by the system</small>
+            </span>
+            <span class="action-arrow" aria-hidden="true">→</span>
+        </a>
+
+    </section>
+
+    {% endif %}
+
+
+    {% if view == "dashboard" and can('upload') %}
+
+    <section class="card upload-section" aria-labelledby="upload-heading">
+
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">DOCUMENT INTAKE</p>
+                <h2 id="upload-heading">Upload a Document</h2>
+            </div>
+        </div>
+
+        <p class="hint">
+            Accepted formats: PNG, JPEG, TIFF and PDF.
+            Maximum file size:
+            {{ (config['MAX_CONTENT_LENGTH'] / 1048576) | int }} MB.
+            Uncertain information is flagged for human verification.
+        </p>
+
+        <form id="upload-form"
+              method="post"
+              action="{{ url_for('documents.upload') }}"
+              enctype="multipart/form-data"
+              data-max-bytes="{{ config['MAX_CONTENT_LENGTH'] }}">
+
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-grid">
+
+                <div class="field">
+                    <label for="source">Data Source</label>
+
+                    <select id="source" name="source" required>
+                        {% for key, label in sources.items() %}
+                        <option value="{{ key }}"
+                                {% if key not in allowed %}disabled{% endif %}>
+                            {{ label }}
+                            {% if key not in allowed %}(Not approved yet){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="ocr_engine">OCR Engine</label>
+
+                    <select id="ocr_engine" name="ocr_engine" required>
+                        <option value="paddleocr" selected>
+                            PaddleOCR (Recommended)
+                        </option>
+                        <option value="tesseract">
+                            Tesseract
+                        </option>
+                    </select>
+
+                    <p class="hint">
+                        PaddleOCR uses local template alignment and field extraction.
+                        Tesseract remains available as an alternative.
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="field">
+                <label for="scan">Select Document</label>
+
+                <input id="scan"
+                       type="file"
+                       name="scan"
+                       accept=".png,.jpg,.jpeg,.tif,.tiff,.pdf,image/png,image/jpeg,image/tiff,application/pdf"
+                       required>
+
+                <img id="upload-preview"
+                     class="preview"
+                     alt="Preview of the selected document"
+                     hidden>
+
+                <div id="upload-message"
+                     class="hint"
+                     aria-live="polite">
+                </div>
+            </div>
+
+            <button class="btn" type="submit" data-label="Upload and read text">
+                Upload and Process Document
+            </button>
+
+        </form>
+
+    </section>
+
+    {% endif %}
+
+
+    <section class="card documents-section">
+
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">RECORDS REGISTER</p>
+
+                {% if view == "dashboard" %}
+                    <h2>Latest Documents</h2>
+                    <p class="hint">The five most recently uploaded records.</p>
+                {% elif view == "all" %}
+                    <h2>Complete Document Register</h2>
+                {% else %}
+                    <h2>Records Awaiting Verification</h2>
+                {% endif %}
+            </div>
+
+            {% if view != "dashboard" %}
+                <a class="btn btn-light"
+                   href="{{ url_for('documents.list_documents') }}">
+                    Back to Dashboard
+                </a>
+            {% endif %}
+        </div>
+
+        <div class="table-wrap">
+
+            <table class="table-stack">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Record ID</th>
+                        <th scope="col">File Name</th>
+                        <th scope="col">Data Source</th>
+                        <th scope="col">Processing Status</th>
+                        <th scope="col">Date Uploaded (UTC)</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for d in documents %}
+
+                    <tr>
+                        <td data-label="Record ID">
+                            <a href="{{ url_for('documents.show', doc_id=d['id']) }}">
+                                #{{ d['id'] }}
+                            </a>
+                        </td>
+
+                        <td data-label="File Name">
+                            <a href="{{ url_for('documents.show', doc_id=d['id']) }}">
+                                {{ d['original_name'] }}
+                            </a>
+                        </td>
+
+                        <td data-label="Data Source">
+                            {{ sources.get(d['source'], d['source']) }}
+                        </td>
+
+                        <td data-label="Processing Status">
+                            {{ status_badge(d['status']) }}
+                        </td>
+
+                        <td data-label="Date Uploaded">
+                            {{ d['created_at'] }}
+                        </td>
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+                        <td colspan="5" class="empty-state">
+                            {% if view == "needs_verification" %}
+                                No documents currently require verification.
+                            {% else %}
+                                No documents have been uploaded yet.
+                            {% endif %}
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {% if view == "dashboard" and stats['total'] > 5 %}
+            <div class="table-footer">
+                <span>Showing the five most recent records.</span>
+
+                <a href="{{ url_for('documents.all_documents') }}">
+                    View all {{ stats['total'] }} documents →
+                </a>
+            </div>
+        {% endif %}
+
+    </section>
+
 </div>
 
-{% if can('upload') %}
-<section class="card" aria-labelledby="upload-heading">
-  <h2 id="upload-heading">Upload a document</h2>
-  <p class="hint">PNG, JPEG, TIFF or PDF, up to {{ (config['MAX_CONTENT_LENGTH'] / 1048576) | int }} MB. The text is read automatically and doubtful items are flagged for a person to check.</p>
-  <form id="upload-form" method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data" data-max-bytes="{{ config['MAX_CONTENT_LENGTH'] }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field">
-      <label for="source">Data source</label>
-      <select id="source" name="source">
-        {% for key, label in sources.items() %}
-        <option value="{{ key }}"{% if key not in allowed %} disabled{% endif %}>{{ label }}{% if key not in allowed %} (not approved yet){% endif %}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="field">
-      <label for="scan">Scan</label>
-      <input id="scan" type="file" name="scan" accept=".png,.jpg,.jpeg,.tif,.tiff,.pdf,image/png,image/jpeg,image/tiff,application/pdf" required>
-      <img id="upload-preview" class="preview" alt="Preview of the chosen file" hidden>
-      <div id="upload-message" class="hint" aria-live="polite"></div>
-    </div>
-    <button class="btn" type="submit" data-label="Upload and read text">Upload and read text</button>
-  </form>
-</section>
-{% endif %}
-
-<section class="card" aria-labelledby="list-heading">
-  <h2 id="list-heading">Latest documents</h2>
-  <div class="table-wrap">
-    <table class="table-stack">
-      <thead><tr><th scope="col">No.</th><th scope="col">File</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Uploaded (UTC)</th></tr></thead>
-      <tbody>
-      {% for d in documents %}
-        <tr>
-          <td data-label="No."><a href="{{ url_for('documents.show', doc_id=d['id']) }}">{{ d['id'] }}</a></td>
-          <td data-label="File"><a href="{{ url_for('documents.show', doc_id=d['id']) }}">{{ d['original_name'] }}</a></td>
-          <td data-label="Source">{{ sources.get(d['source'], d['source']) }}</td>
-          <td data-label="Status">{{ status_badge(d['status']) }}</td>
-          <td data-label="Uploaded">{{ d['created_at'] }}</td>
-        </tr>
-      {% else %}
-        <tr><td colspan="5">No documents yet.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
 {% endblock %}

@@ -1,0 +1,11 @@
+﻿from paddleocr import PaddleOCR
+
+ocr = PaddleOCR(
+    text_detection_model_name="PP-OCRv6_small_det",
+    text_recognition_model_name="PP-OCRv6_small_rec",
+    use_doc_orientation_classify=False,
+    use_doc_unwarping=False,
+    use_textline_orientation=False
+)
+
+print("PaddleOCR Small models loaded successfully")

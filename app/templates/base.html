@@ -1,39 +1,117 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{% endblock %} - MoHAIS</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>{% block title %}{% endblock %} | RecordLink</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/app.css') }}">
+
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </head>
+
 <body>
+
 <a class="skip-link" href="#main">Skip to main content</a>
+
 <header class="site-header">
-  <div class="header-inner">
-    <div class="header-row">
-      <a class="brand" href="{{ url_for('auth.index') }}">MoHAIS<small>Historical NRC records</small></a>
-      {% if current_user %}
-      <button id="nav-toggle" class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
-      {% endif %}
+    <div class="header-inner">
+
+        <a class="brand" href="{{ url_for('auth.index') }}">
+
+            <svg class="zambia-flag"
+                 viewBox="0 0 48 32"
+                 role="img"
+                 aria-label="Zambian flag">
+
+                <rect width="48" height="32" fill="#198A00"/>
+
+                <rect x="29" y="17" width="4" height="13" fill="#DE2010"/>
+                <rect x="33" y="17" width="4" height="13" fill="#000000"/>
+                <rect x="37" y="17" width="4" height="13" fill="#EF7D00"/>
+
+                <path d="M31 15 L35 7 L37 11 L40 8 L39 14 L35 16 Z"
+                      fill="#EF7D00"/>
+                <path d="M35 7 L34 3 L37 6 L40 4 L39 9"
+                      fill="#EF7D00"/>
+            </svg>
+
+            <span class="brand-text">
+                <strong>RecordLink</strong>
+                <small>National Registration Records</small>
+            </span>
+
+        </a>
+
+        {% if current_user %}
+
+        <button id="nav-toggle"
+                class="nav-toggle"
+                type="button"
+                aria-expanded="false"
+                aria-controls="site-nav">
+            Menu
+        </button>
+
+        <nav id="site-nav" class="site-nav" aria-label="Main navigation">
+
+            {% if can('view_documents') %}
+                <a href="{{ url_for('documents.list_documents') }}">
+                    Dashboard
+                </a>
+            {% endif %}
+
+            {% if can('view_documents') %}
+                <a href="{{ url_for('documents.all_documents') }}">
+                    Documents
+                </a>
+            {% endif %}
+
+            {% if can('search') %}
+                <a href="{{ url_for('search.page') }}">
+                    Search
+                </a>
+            {% endif %}
+
+            {% if can('view_audit') %}
+                <a href="{{ url_for('auditlog.show') }}">
+                    Audit Log
+                </a>
+            {% endif %}
+
+            <span class="who">
+                {{ current_user['username'] }}
+                <small>{{ current_user['role'] }}</small>
+            </span>
+
+            <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <button class="btn btn-light" type="submit">
+                    Log out
+                </button>
+            </form>
+
+        </nav>
+        {% endif %}
+
     </div>
-    {% if current_user %}
-    <nav id="site-nav" class="site-nav" aria-label="Main">
-      {% if can('view_documents') %}<a href="{{ url_for('documents.list_documents') }}">Documents</a>{% endif %}
-      {% if can('search') %}<a href="{{ url_for('search.page') }}">Search</a>{% endif %}
-      {% if can('view_audit') %}<a href="{{ url_for('auditlog.show') }}">Audit log</a>{% endif %}
-      <span class="who">{{ current_user['username'] }} ({{ current_user['role'] }})</span>
-      <form method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn btn-light" type="submit">Log out</button>
-      </form>
-    </nav>
-    {% endif %}
-  </div>
 </header>
+
 <main id="main">
-  {% block content %}{% endblock %}
+    {% block content %}{% endblock %}
 </main>
-<footer class="site-footer">MoHAIS prototype &middot; Ubuntu AI</footer>
+
+<footer class="site-footer">
+    <div class="footer-inner">
+        <span>RecordLink</span>
+        <span>Historical National Registration Records · Prototype</span>
+    </div>
+</footer>
+
 </body>
 </html>

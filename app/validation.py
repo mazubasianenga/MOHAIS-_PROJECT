@@ -40,14 +40,14 @@ def check_field_format(field_name, value, nrc_pattern, year_range):
         if not re.fullmatch(nrc_pattern, value):
             return "format_mismatch: this does not have the shape of an NRC number"
 
-    elif field_name == "date":
+    elif field_name in ("date", "registration_date"):
         year = _year_of(value)
         if year is None:
             return "format_mismatch: this does not look like a date (for example 12/03/1980)"
         if not year_range[0] <= year <= year_range[1]:
             return f"format_mismatch: the year {year} is outside {year_range[0]} to {year_range[1]}"
 
-    elif field_name in ("full_name", "place"):
+    elif field_name in ("full_name", "place", "place_of_registration"):
         if not all(ch.isalpha() or ch in " '-." for ch in value):
             return "format_mismatch: contains characters that are not letters"
         if any(re.search(r"[a-z][A-Z]", word) for word in value.split()):

@@ -1,6 +1,23 @@
-﻿venv/
+# Python environments
+.venv/
+venv/
+
+# Python cache
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+
+# Environment secrets
 .env
+.env.*
+
+# Local databases and uploaded records
 instance/
 *.db
+*.sqlite3
+
+# PaddleOCR model cache
+.paddlex/
+.paddleocr/
+error.txt
+error.txt

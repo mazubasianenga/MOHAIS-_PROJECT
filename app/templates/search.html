@@ -21,21 +21,41 @@
 
   <section class="card">
     <h2>Search by topic</h2>
-    <p class="hint">Choose a place and/or a year. Leave both empty to list the newest records.</p>
+    <p class="hint">Choose any combination of birth and registration details. All selected filters must match the same record.</p>
     <form method="get" action="{{ url_for('search.page') }}">
       <input type="hidden" name="mode" value="topic">
+
+      <h3>Birth information</h3>
       <div class="field">
-        <label for="pl">Place</label>
-        <select id="pl" name="place">
-          <option value="">Any place</option>
-          {% for p in places %}<option value="{{ p }}" {{ 'selected' if mode == 'topic' and p == place else '' }}>{{ p }}</option>{% endfor %}
+        <label for="birth_place">Place of Birth</label>
+        <select id="birth_place" name="birth_place">
+          <option value="">Any place of birth</option>
+          {% for p in birth_places %}
+            <option value="{{ p }}" {{ 'selected' if p == birth_place else '' }}>{{ p }}</option>
+          {% endfor %}
         </select>
       </div>
       <div class="field">
-        <label for="yr">Year</label>
-        <input id="yr" name="year" value="{{ year if mode == 'topic' else '' }}" maxlength="4" inputmode="numeric" placeholder="1980" autocomplete="off">
+        <label for="birth_year">Year of Birth</label>
+        <input id="birth_year" name="birth_year" value="{{ birth_year }}" maxlength="4" inputmode="numeric" placeholder="1980" autocomplete="off">
       </div>
-      <label class="check"><input type="checkbox" name="review" value="1" {{ 'checked' if only_review and mode == 'topic' else '' }}> Only records that need checking</label>
+
+      <h3>Registration information</h3>
+      <div class="field">
+        <label for="registration_place">Place of Registration</label>
+        <select id="registration_place" name="registration_place">
+          <option value="">Any place of registration</option>
+          {% for p in registration_places %}
+            <option value="{{ p }}" {{ 'selected' if p == registration_place else '' }}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="registration_year">Year of Registration</label>
+        <input id="registration_year" name="registration_year" value="{{ registration_year }}" maxlength="4" inputmode="numeric" placeholder="2000" autocomplete="off">
+      </div>
+
+      <label class="check"><input type="checkbox" name="review" value="1" {{ 'checked' if only_review else '' }}> Only records that need checking</label>
       <button class="btn" type="submit" name="go" value="1">Show records</button>
     </form>
   </section>
@@ -65,7 +85,14 @@
       {{ status_badge(r.status) }}</h3>
     <p class="snippet">{{ r.snippet }}</p>
     <ul class="result-fields">
-      {% for key, label in [('full_name', 'Name'), ('nrc_number', 'NRC number'), ('date', 'Date'), ('place', 'Place')] %}
+      {% for key, label in [
+          ('full_name', 'Name'),
+          ('nrc_number', 'NRC Number'),
+          ('date', 'Date of Birth'),
+          ('place', 'Place of Birth'),
+          ('registration_date', 'Registration Date'),
+          ('place_of_registration', 'Place of Registration')
+      ] %}
         {% set f = r.fields.get(key) %}
         {% if f %}<li><strong>{{ label }}:</strong> {{ f.value or '(not found)' }}{% if f.needs_review %} <span class="needs-check">(needs checking)</span>{% endif %}</li>{% endif %}
       {% endfor %}

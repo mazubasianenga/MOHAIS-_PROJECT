@@ -11,6 +11,8 @@ class Config:
     # Signs the login cookie. Set MOHAIS_SECRET_KEY on a real server. This default is for the laptop demo only.
     SECRET_KEY = os.environ.get("MOHAIS_SECRET_KEY", "dev-only-change-me")
 
+
+    TEMPLATE_DIR = str(BASE_DIR / "template_references")
     DATABASE = str(INSTANCE_DIR / "mohais.db")
     UPLOAD_DIR = str(INSTANCE_DIR / "uploads")         # NOT inside a public folder
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024              # refuse uploads bigger than 10 MB
@@ -42,7 +44,7 @@ class Config:
     SEARCH_MAX_RESULTS = 50             # most results shown on one search page
 
     # Approved pilot data stays blocked until this is set to True after official approval.
-    PILOT_DATA_APPROVED = False 
+    PILOT_DATA_APPROVED = False
 
     # Login cookie safety
     SESSION_COOKIE_HTTPONLY = True                     # JavaScript cannot read the cookie
