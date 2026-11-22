@@ -13,7 +13,48 @@
     });
   }
 
-  // 2. Upload form: check the file before sending, show a preview, stop double clicks
+  // 2. Login form: show/hide password, spinner while the page is submitted
+  var login = document.getElementById("login-form");
+  if (login) {
+    var pwInput = document.getElementById("password");
+    var pwBtn = login.querySelector(".pw-toggle");
+    if (pwInput && pwBtn) {
+      pwBtn.addEventListener("click", function () {
+        var show = pwInput.type === "password";
+        pwInput.type = show ? "text" : "password";
+        pwBtn.setAttribute("aria-pressed", String(show));
+        pwBtn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        pwInput.focus();
+      });
+    }
+    var lbtn = login.querySelector(".login-btn");
+    var spin = lbtn ? lbtn.querySelector(".login-spinner") : null;
+    var ltxt = lbtn ? lbtn.querySelector("span") : null;
+
+    if (lbtn && spin && ltxt) {
+      login.addEventListener("submit", function () {
+        if (pwInput) { pwInput.type = "password"; }
+        lbtn.disabled = true;
+        spin.hidden = false;
+        ltxt.textContent = "Signing in\\u2026";
+      });
+
+      window.addEventListener("pageshow", function (e) {
+        if (e.persisted) {
+          lbtn.disabled = false;
+          spin.hidden = true;
+          ltxt.textContent = lbtn.dataset.label || "Log in";
+          if (pwInput) { pwInput.type = "password"; }
+          if (pwBtn) {
+            pwBtn.setAttribute("aria-pressed", "false");
+            pwBtn.setAttribute("aria-label", "Show password");
+          }
+        }
+      });
+    }
+  }
+
+  // 3. Upload form: check the file before sending, show a preview, stop double clicks
   var form = document.getElementById("upload-form");
   if (!form) { return; }
   var input = form.querySelector('input[type="file"]');

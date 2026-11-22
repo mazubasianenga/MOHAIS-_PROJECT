@@ -9,8 +9,8 @@ bp = Blueprint("auth", __name__)
 
 # What each role is allowed to do. Anything not listed is forbidden.
 PERMISSIONS = {
-    "officer":  {"upload", "view_documents", "view_original", "search"},
-    "reviewer": {"view_documents", "view_original", "search"},
+    "officer":  {"upload", "view_documents", "view_original", "search", "confirm_documents"},
+    "reviewer": {"view_documents", "view_original", "search", "confirm_documents"},
     "auditor":  {"view_audit"},
 }
 # Used when the username does not exist, so a wrong username takes as long as a wrong password.

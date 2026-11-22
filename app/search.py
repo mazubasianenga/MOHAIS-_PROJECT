@@ -38,7 +38,12 @@ def find_documents(
     limit=50,
 ):
     """Return documents satisfying all supplied search conditions."""
-    where, params = ["d.status != 'failed'"], []
+    where = [
+        "d.status = 'awaiting_confirmation'"
+        if only_review
+        else "d.status = 'confirmed'"
+    ]
+    params = []
 
     has_field = (
         "EXISTS (SELECT 1 FROM document_fields f "
@@ -77,8 +82,6 @@ def find_documents(
             f"%{year}%" for year in registration_years
         ]
 
-    if only_review:
-        where.append("d.status = 'needs_review'")
 
     sql = (
         "SELECT d.id, d.original_name, d.status, d.created_at "
@@ -376,15 +379,19 @@ def natural_search(db, sentence, nrc_pattern, limit):
 
     birth_places = [
         row["value"] for row in db.execute(
-            "SELECT DISTINCT value FROM document_fields "
-            "WHERE field_name = 'place' AND value != ''"
+            "SELECT DISTINCT f.value FROM document_fields f "
+            "JOIN documents d ON d.id = f.document_id "
+            "WHERE d.status = 'confirmed' "
+            "AND f.field_name = 'place' AND f.value != ''"
         )
     ]
 
     registration_places = [
         row["value"] for row in db.execute(
-            "SELECT DISTINCT value FROM document_fields "
-            "WHERE field_name = 'place_of_registration' AND value != ''"
+            "SELECT DISTINCT f.value FROM document_fields f "
+            "JOIN documents d ON d.id = f.document_id "
+            "WHERE d.status = 'confirmed' "
+            "AND f.field_name = 'place_of_registration' AND f.value != ''"
         )
     ]
 
@@ -467,15 +474,31 @@ def page():
 
     only_review = request.args.get("review") == "1"
 
-    birth_places = [r["value"] for r in db.execute(
-        "SELECT DISTINCT value FROM document_fields "
-        "WHERE field_name = 'place' AND value != '' ORDER BY value"
-    )]
+    search_status = (
+        "awaiting_confirmation" if only_review else "confirmed"
+    )
 
-    registration_places = [r["value"] for r in db.execute(
-        "SELECT DISTINCT value FROM document_fields "
-        "WHERE field_name = 'place_of_registration' AND value != '' ORDER BY value"
-    )]
+    place_query = """
+        SELECT DISTINCT f.value
+        FROM document_fields f
+        JOIN documents d ON d.id = f.document_id
+        WHERE d.status = ?
+          AND f.field_name = ?
+          AND f.value != ''
+        ORDER BY f.value
+    """
+
+    birth_places = [
+        r["value"] for r in db.execute(
+            place_query, (search_status, "place")
+        )
+    ]
+
+    registration_places = [
+        r["value"] for r in db.execute(
+            place_query, (search_status, "place_of_registration")
+        )
+    ]
 
     context = {
         "mode": mode,

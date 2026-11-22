@@ -13,6 +13,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
     send_from_directory,
     url_for,
 )
@@ -109,8 +110,8 @@ def _page(error=None, status=200, view="dashboard"):
         """
         SELECT
             COUNT(*) AS total,
-            SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END) AS processed,
-            SUM(CASE WHEN status = 'needs_review' THEN 1 ELSE 0 END) AS needs_review,
+            SUM(CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END) AS processed,
+            SUM(CASE WHEN status = 'awaiting_confirmation' THEN 1 ELSE 0 END) AS needs_review,
             SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
         FROM documents
         """
@@ -134,7 +135,7 @@ def _page(error=None, status=200, view="dashboard"):
             """
             SELECT id, source, original_name, status, created_at
             FROM documents
-            WHERE status = 'needs_review'
+            WHERE status = 'awaiting_confirmation'
             ORDER BY id DESC
             """
         ).fetchall()
@@ -490,16 +491,18 @@ def _save_results(
             document_id,
             field_name,
             value,
+            original_value,
             confidence,
             needs_review,
             review_reason
         )
-        VALUES (?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         [
             (
                 doc_id,
                 field["field_name"],
+                field["value"],
                 field["value"],
                 field["confidence"],
                 field["needs_review"],
@@ -533,7 +536,7 @@ def _save_results(
         WHERE id = ?
         """,
         (
-            "needs_review" if needs_check else "processed",
+            "awaiting_confirmation",
             result["mean_confidence"],
             doc_id,
         ),
@@ -603,8 +606,10 @@ def show(doc_id):
     fields = db.execute(
         """
         SELECT
+            id,
             field_name,
             value,
+            original_value,
             confidence,
             needs_review,
             review_reason
@@ -626,6 +631,299 @@ def show(doc_id):
         text=text["text"] if text else None,
         flagged=flagged,
         fields=fields,
+    )
+
+
+@bp.post("/documents/<int:doc_id>/edit")
+@permission_required("confirm_documents")
+def edit_confirmed(doc_id):
+    """Reopen a confirmed record for controlled correction."""
+
+    db = get_db()
+
+    try:
+        db.execute("BEGIN IMMEDIATE")
+
+        doc = db.execute(
+            "SELECT status FROM documents WHERE id = ?",
+            (doc_id,),
+        ).fetchone()
+
+        if doc is None:
+            abort(404)
+
+        if doc["status"] != "confirmed":
+            abort(409, "Only confirmed records can be reopened for correction.")
+
+        db.execute(
+            """
+            UPDATE documents
+            SET status = 'awaiting_confirmation',
+                confirmed_by = NULL,
+                confirmed_at = NULL
+            WHERE id = ?
+            """,
+            (doc_id,),
+        )
+
+        record(
+            "document_reopened_for_correction",
+            target=f"document:{doc_id}",
+            detail="Previous confirmation retained in audit history.",
+            commit=False,
+        )
+
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return redirect(
+        url_for("documents.show", doc_id=doc_id),
+        303,
+    )
+
+
+@bp.post("/documents/<int:doc_id>/confirm")
+@permission_required("confirm_documents")
+def confirm(doc_id):
+    """Save any corrections and confirm the complete record atomically."""
+
+    db = get_db()
+
+    try:
+        db.execute("BEGIN IMMEDIATE")
+
+        doc = db.execute(
+            "SELECT * FROM documents WHERE id = ?",
+            (doc_id,),
+        ).fetchone()
+
+        if doc is None:
+            abort(404)
+
+        if doc["status"] != "awaiting_confirmation":
+            abort(409, "This document is not awaiting confirmation.")
+
+        fields = db.execute(
+            """
+            SELECT id, field_name, value
+            FROM document_fields
+            WHERE document_id = ?
+            ORDER BY id
+            """,
+            (doc_id,),
+        ).fetchall()
+
+        if not fields:
+            abort(409, "This document has no extracted fields to confirm.")
+
+        submitted_ids = {
+            key[len("field_"):]
+            for key in request.form
+            if key.startswith("field_")
+        }
+
+        expected_ids = {str(field["id"]) for field in fields}
+
+        if submitted_ids != expected_ids:
+            abort(400, "The submitted fields do not match this document.")
+
+        changes = []
+
+        for field in fields:
+            field_id = field["id"]
+            new_value = request.form.get(
+                f"field_{field_id}", ""
+            ).strip()
+
+            if len(new_value) > 500:
+                abort(400, "A field value is too long.")
+
+            old_value = field["value"]
+
+            if new_value != old_value:
+                changes.append(
+                    (field, old_value, new_value)
+                )
+
+        # Use a system-generated note; officers do not need
+        # to provide a correction reason.
+        correction_note = "Corrected during record confirmation"
+
+        for field, old_value, new_value in changes:
+            db.execute(
+                """
+                UPDATE document_fields
+                SET value = ?
+                WHERE id = ? AND document_id = ?
+                """,
+                (new_value, field["id"], doc_id),
+            )
+
+            db.execute(
+                """
+                INSERT INTO field_corrections (
+                    document_id,
+                    field_id,
+                    field_name,
+                    old_value,
+                    new_value,
+                    reason,
+                    changed_by
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    doc_id,
+                    field["id"],
+                    field["field_name"],
+                    old_value,
+                    new_value,
+                    correction_note,
+                    g.user["id"],
+                ),
+            )
+
+        # Keep the original OCR text, but add the corrected field values
+        # to the searchable content.
+        ocr_result = db.execute(
+            """
+            SELECT text FROM ocr_results
+            WHERE document_id = ?
+            """,
+            (doc_id,),
+        ).fetchone()
+
+        corrected_fields = db.execute(
+            """
+            SELECT value FROM document_fields
+            WHERE document_id = ?
+            """,
+            (doc_id,),
+        ).fetchall()
+
+        index_content = "\n".join(
+            ([ocr_result["text"]] if ocr_result else [])
+            + [
+                field["value"]
+                for field in corrected_fields
+                if field["value"]
+            ]
+        )
+
+        db.execute(
+            "DELETE FROM search_index WHERE document_id = ?",
+            (doc_id,),
+        )
+
+        db.execute(
+            """
+            INSERT INTO search_index (document_id, content)
+            VALUES (?, ?)
+            """,
+            (doc_id, index_content),
+        )
+
+        db.execute(
+            """
+            UPDATE documents
+            SET status = 'confirmed',
+                confirmed_by = ?,
+                confirmed_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (g.user["id"], doc_id),
+        )
+
+        changed_names = ", ".join(
+            field["field_name"]
+            for field, _, _ in changes
+        )
+
+        record(
+            "document_confirmed",
+            target=f"document:{doc_id}",
+            detail=(
+                f"corrections={len(changes)}; "
+                f"fields={len(fields)}; "
+                f"changed={changed_names or 'none'}"
+            ),
+            commit=False,
+        )
+
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return redirect(
+        url_for("documents.show", doc_id=doc_id),
+        303,
+    )
+
+
+@bp.get("/documents/<int:doc_id>/preview")
+@permission_required("view_original")
+def preview(doc_id):
+    """Generate a local image preview without changing the original file."""
+
+    doc = _get_document(doc_id)
+
+    original_path = Path(current_app.config["UPLOAD_DIR"]) / doc["stored_name"]
+    output = io.BytesIO()
+
+    try:
+        if doc["content_type"] == "image/tiff":
+            with Image.open(original_path) as image:
+                image.seek(0)
+                image.convert("RGB").save(
+                    output, format="JPEG", quality=90
+                )
+
+        elif doc["content_type"] == "application/pdf":
+            import pypdfium2
+
+            pdf = pypdfium2.PdfDocument(str(original_path))
+
+            try:
+                if len(pdf) == 0:
+                    abort(415, "The PDF contains no pages.")
+
+                page = pdf[0]
+
+                try:
+                    bitmap = page.render(scale=1.5)
+
+                    try:
+                        bitmap.to_pil().convert("RGB").save(
+                            output, format="JPEG", quality=90
+                        )
+                    finally:
+                        bitmap.close()
+                finally:
+                    page.close()
+            finally:
+                pdf.close()
+
+        else:
+            abort(404)
+
+        output.seek(0)
+
+    except Exception:
+        current_app.logger.exception(
+            "Could not generate document preview."
+        )
+        abort(415, "This document could not be previewed.")
+
+    return send_file(
+        output,
+        mimetype="image/jpeg",
+        download_name=f"document-{doc_id}-preview.jpg",
+        max_age=0,
     )
 
 

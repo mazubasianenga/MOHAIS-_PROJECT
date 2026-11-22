@@ -21,7 +21,8 @@ class Stage1(unittest.TestCase):
         with self.app.app_context():
             columns = [r["name"] for r in get_db().execute("PRAGMA table_info(document_fields)")]
         self.assertEqual(columns, ["id", "document_id", "field_name", "value",
-                                   "confidence", "needs_review", "review_reason"])
+                                   "original_value", "confidence",
+                                   "needs_review", "review_reason"])
 
     def test_field_must_belong_to_a_real_document(self):
         with self.app.app_context():

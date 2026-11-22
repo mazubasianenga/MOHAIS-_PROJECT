@@ -46,10 +46,11 @@ class DocumentPage(Base):
     def test_fields_are_shown_and_a_doubtful_one_is_marked(self):
         officer = self.upload_text("Name: Jane Banda\nNRC No: 12345678/1\nDate of Birth: 12/03/1980\nPlace: Ndola")
         page = officer.get("/documents/1").get_data(as_text=True)
-        self.assertIn("Fields found", page)
-        self.assertIn("12345678/1", page)                              # shown exactly as read
-        self.assertIn('<tr class="flag">', page)
+        self.assertIn("Extracted Record", page)
+        self.assertIn('value="12345678/1"', page)  # shown exactly as read
+        self.assertIn("Needs checking:", page)
         self.assertIn("format_mismatch", page)
+        self.assertIn("Confirm Record", page)
         self.assertRegex(page, r"0 word\(s\) and 1 field\(s\) need verification")
 
     def test_a_clean_record_shows_no_verification_warning(self):

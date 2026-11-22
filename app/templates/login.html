@@ -1,16 +1,43 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock %}
 {% block content %}
-<div class="card narrow">
-  <h1>Log in</h1>
-  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
-  <form method="post">
+<div class="login-page">
+  <form method="post" id="login-form" class="login-card">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field"><label for="username">Username</label>
-      <input id="username" name="username" type="text" autocomplete="username" autofocus required></div>
-    <div class="field"><label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required></div>
-    <button class="btn" type="submit">Log in</button>
+
+    <h1>Log in</h1>
+    <p class="login-sub">Enter your credentials to access the system</p>
+
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+
+    <div class="login-field">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" placeholder="Enter your username"
+             autocomplete="username" autofocus required>
+    </div>
+
+    <div class="login-field">
+      <label for="password">Password</label>
+      <div class="pw-wrap">
+        <input id="password" name="password" type="password" placeholder="Enter your password"
+               autocomplete="current-password" required>
+        <button class="pw-toggle" type="button" aria-controls="password" aria-pressed="false" aria-label="Show password">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+            <path class="pw-slash" d="M3 3l18 18"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <button class="login-btn" type="submit" data-label="Log in">
+      <svg class="login-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true" hidden>
+        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" opacity=".25"></circle>
+        <path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="4" stroke-linecap="round"></path>
+      </svg>
+      <span>Log in</span>
+    </button>
   </form>
 </div>
 {% endblock %}

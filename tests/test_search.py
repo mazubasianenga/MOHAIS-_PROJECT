@@ -31,6 +31,16 @@ class SearchBase(Base):
             with mock.patch("app.ocr.extract", return_value=fake(text)):
                 self.upload(self.officer, png_bytes())
 
+        # These fixtures represent records already confirmed by a human.
+        with self.app.app_context():
+            from app.model import get_db
+            db = get_db()
+            db.execute(
+                "UPDATE documents SET status = 'confirmed' "
+                "WHERE status = 'awaiting_confirmation'"
+            )
+            db.commit()
+
     def get(self, query, client=None):
         return (client or self.officer).get(f"/search?{query}").get_data(as_text=True)
 
@@ -61,19 +71,19 @@ class KeywordSearch(SearchBase):
 
 class TopicSearch(SearchBase):
     def test_filter_by_place(self):
-        self.assertIn("2 record(s) found", self.get("mode=topic&place=Kitwe&go=1"))
+        self.assertIn("2 record(s) found", self.get("mode=topic&birth_place=Kitwe&go=1"))
 
     def test_filter_by_year(self):
-        self.assertIn("1 record(s) found", self.get("mode=topic&year=1975&go=1"))
+        self.assertIn("1 record(s) found", self.get("mode=topic&birth_year=1975&go=1"))
 
     def test_place_and_year_together(self):
-        self.assertIn("1 record(s) found", self.get("mode=topic&place=Kitwe&year=1981&go=1"))
+        self.assertIn("1 record(s) found", self.get("mode=topic&birth_place=Kitwe&birth_year=1981&go=1"))
 
     def test_nothing_chosen_lists_everything(self):
         self.assertIn("3 record(s) found", self.get("mode=topic&go=1"))
 
     def test_bad_year_is_refused_politely(self):
-        self.assertIn("Year must have four digits", self.get("mode=topic&year=19x0&go=1"))
+        self.assertIn("Both year fields must contain four digits", self.get("mode=topic&birth_year=19x0&go=1"))
 
     def test_place_list_comes_from_the_stored_data(self):
         page = self.get("mode=topic")
@@ -83,23 +93,40 @@ class TopicSearch(SearchBase):
 
 class NaturalLanguage(SearchBase):
     def test_example_sentence(self):
-        page = self.get("mode=natural&q=records+for+a+Banda+registered+in+Ndola+around+1980")
+        page = self.get(
+            "mode=natural&q=records+for+a+Banda+born+in+Ndola+around+1980"
+        )
         self.assertIn("1 record(s) found", page)
-        self.assertIn("place: Ndola", page)
-        self.assertIn("years: 1978 to 1982", page)
+        self.assertIn("place of birth: Ndola", page)
+        self.assertIn("years of birth: 1978 to 1982", page)
 
     def test_shows_what_it_understood(self):
-        self.assertIn("words: Mwansa", self.get("mode=natural&q=find+Mwansa+in+Kitwe"))
+        page = self.get("mode=natural&q=find+Mwansa+born+in+Kitwe")
+        self.assertIn("words: Mwansa", page)
 
     def test_parser_pulls_out_the_parts(self):
-        p = parse_natural("Show me Mary Banda from Kitwe born 1981 NRC 111111/22/1", ["Kitwe", "Ndola"], r"\d{6}/\d{2}/\d")
+        p = parse_natural(
+            "Show me Mary Banda born in Kitwe in 1981 NRC 111111/22/1",
+            ["Kitwe", "Ndola"],
+            [],
+            r"\d{6}/\d{2}/\d",
+        )
         self.assertEqual(p["nrc"], "111111/22/1")
-        self.assertEqual(p["place"], "Kitwe")
-        self.assertEqual(p["years"], [1981])
+        self.assertEqual(p["birth_place"], "Kitwe")
+        self.assertEqual(p["birth_years"], [1981])
         self.assertEqual(p["words"], ["Mary", "Banda"])
 
     def test_around_widens_the_year(self):
-        self.assertEqual(parse_natural("around 1980", [], r"\d{6}/\d{2}/\d")["years"], [1978, 1979, 1980, 1981, 1982])
+        p = parse_natural(
+            "born around 1980",
+            [],
+            [],
+            r"\d{6}/\d{2}/\d",
+        )
+        self.assertEqual(
+            p["birth_years"],
+            [1978, 1979, 1980, 1981, 1982],
+        )
 
 
 class PermissionsAndAudit(SearchBase):
@@ -133,6 +160,15 @@ class SafeDisplay(Base):
         officer, _ = self.login("officer1")
         with mock.patch("app.ocr.extract", return_value=fake("Name: <script>alert(1)</script> Banda")):
             self.upload(officer, png_bytes())
+
+        with self.app.app_context():
+            from app.model import get_db
+            db = get_db()
+            db.execute(
+                "UPDATE documents SET status = 'confirmed' WHERE id = 1"
+            )
+            db.commit()
+
         page = officer.get("/search?mode=keyword&q=Banda").get_data(as_text=True)
         self.assertNotIn("<script>alert(1)</script>", page)
         self.assertIn("&lt;script&gt;", page)

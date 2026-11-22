@@ -15,6 +15,13 @@ CREATE TABLE IF NOT EXISTS users (
     active INTEGER NOT NULL DEFAULT 1
 );
 
+CREATE TABLE IF NOT EXISTS batches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uploaded_by INTEGER NOT NULL REFERENCES users(id),
+    status TEXT NOT NULL DEFAULT 'processing',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS documents (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source TEXT NOT NULL,
@@ -28,8 +35,27 @@ CREATE TABLE IF NOT EXISTS documents (
     error TEXT,
     mean_confidence REAL,
     uploaded_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    confirmed_by INTEGER REFERENCES users(id),
+    confirmed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS batch_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id INTEGER NOT NULL REFERENCES batches(id),
+    original_name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    error TEXT,
+    document_id INTEGER REFERENCES documents(id),
+    sha256 TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_batch_items_batch
+ON batch_items(batch_id);
+
+CREATE INDEX IF NOT EXISTS idx_documents_batch
+ON documents(batch_id);
 
 CREATE TABLE IF NOT EXISTS ocr_results (
     document_id INTEGER PRIMARY KEY REFERENCES documents(id),
@@ -74,10 +100,36 @@ CREATE TABLE IF NOT EXISTS document_fields (
     document_id INTEGER NOT NULL REFERENCES documents(id),
     field_name TEXT NOT NULL,
     value TEXT NOT NULL,
+    original_value TEXT NOT NULL,
     confidence REAL,
     needs_review INTEGER NOT NULL DEFAULT 0,
     review_reason TEXT
 );
+
+-- Permanent history of human corrections.
+CREATE TABLE IF NOT EXISTS field_corrections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    document_id INTEGER NOT NULL REFERENCES documents(id),
+    field_id INTEGER NOT NULL REFERENCES document_fields(id),
+    field_name TEXT NOT NULL,
+    old_value TEXT NOT NULL,
+    new_value TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    changed_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TRIGGER IF NOT EXISTS corrections_no_update
+BEFORE UPDATE ON field_corrections
+BEGIN
+    SELECT RAISE(ABORT, 'field_corrections is append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS corrections_no_delete
+BEFORE DELETE ON field_corrections
+BEGIN
+    SELECT RAISE(ABORT, 'field_corrections is append-only');
+END;
 
 CREATE INDEX IF NOT EXISTS idx_fields_document
 ON document_fields(document_id);
@@ -132,6 +184,39 @@ def init_db():
             ALTER TABLE documents
             ADD COLUMN ocr_engine TEXT NOT NULL DEFAULT 'tesseract'
         """)
+
+    # Add confirmation metadata to existing databases.
+    if "confirmed_by" not in column_names:
+        db.execute(
+            "ALTER TABLE documents ADD COLUMN confirmed_by INTEGER REFERENCES users(id)"
+        )
+
+    if "batch_id" not in column_names:
+        db.execute(
+            "ALTER TABLE documents ADD COLUMN batch_id INTEGER REFERENCES batches(id)"
+        )
+
+    if "confirmed_at" not in column_names:
+        db.execute(
+            "ALTER TABLE documents ADD COLUMN confirmed_at TEXT"
+        )
+
+    # Preserve the original OCR value of existing extracted fields.
+    field_columns = {
+        column["name"]
+        for column in db.execute("PRAGMA table_info(document_fields)")
+    }
+
+    if "original_value" not in field_columns:
+        db.execute(
+            "ALTER TABLE document_fields ADD COLUMN original_value TEXT"
+        )
+
+    db.execute("""
+        UPDATE document_fields
+        SET original_value = value
+        WHERE original_value IS NULL
+    """)
 
     db.commit()
 

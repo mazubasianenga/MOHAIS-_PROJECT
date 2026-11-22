@@ -38,7 +38,7 @@ class Base(unittest.TestCase):
 
     def token(self, client, url="/login"):
         html = client.get(url).get_data(as_text=True)
-        return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+        return re.search(r'name="csrf_token"\s+value="([^"]+)"', html).group(1)
 
     def login(self, user, password=PASSWORD):
         client = self.app.test_client()
@@ -47,7 +47,7 @@ class Base(unittest.TestCase):
 
     def upload(self, client, data, source="fictional", name="scan.png"):
         return client.post("/documents/upload", content_type="multipart/form-data", data={
-            "csrf_token": self.token(client, "/documents"), "source": source, "scan": (io.BytesIO(data), name)})
+            "csrf_token": self.token(client, "/documents"), "source": source, "ocr_engine": "tesseract", "scan": (io.BytesIO(data), name)})
 
     def audit_actions(self):
         with self.app.app_context():
@@ -103,7 +103,7 @@ class Uploads(Base):
             resp = self.upload(officer, original)
         self.assertEqual(resp.status_code, 303)
         page = officer.get(resp.headers["Location"]).get_data(as_text=True)
-        self.assertIn("needs_review", page)
+        self.assertIn("awaiting confirmation", page)
         self.assertIn("1O/02", page)                       # kept exactly as OCR read it
         self.assertEqual(officer.get("/documents/1/original").get_data(), original)   # byte-for-byte original
         auditor, _ = self.login("auditor1")

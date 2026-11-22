@@ -676,8 +676,8 @@ tr.flag td {
 }
 
 .badge-processed {
-    background: var(--green-bg);
-    color: var(--green);
+    background: #e6f2eb;
+    color: #176b45;
 }
 
 .badge-needs_review,
@@ -1010,8 +1010,8 @@ mark {
 :root {
     --rl-navy: #172c46;
     --rl-navy-light: #243e5d;
-    --rl-green: #198754;
-    --rl-green-dark: #146c43;
+    --rl-green: #176b45;
+    --rl-green-dark: #105437;
     --rl-gold: #c49a45;
     --rl-background: #f3f5f7;
     --rl-white: #ffffff;
@@ -1263,7 +1263,7 @@ body {
     width: 38px;
     height: 38px;
     border-radius: 4px;
-    background: #edf5f0;
+    background: #e6f2eb;
     color: var(--rl-green-dark);
     font-size: 19px;
     flex-shrink: 0;
@@ -1527,3 +1527,254 @@ label {
         flex-direction: column;
     }
 }
+
+/* NRC original and extracted-record comparison */
+.document-frame {
+    display: block;
+    width: 100%;
+    height: 75vh;
+    min-height: 500px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.scan {
+    max-height: 75vh;
+    object-fit: contain;
+    object-position: top center;
+}
+
+@media (min-width: 768px) {
+    .split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 1rem;
+        align-items: start;
+    }
+}
+
+
+
+/* =========================================================
+   REFINED SHARED COMPONENT STYLING
+   ========================================================= */
+
+.btn {
+    border-radius: .75rem;
+    font-weight: 600;
+}
+
+.btn:focus-visible {
+    outline: 3px solid #105437;
+    outline-offset: 2px;
+}
+
+input,
+select,
+textarea {
+    border: 1px solid #cbd5e1;
+    border-radius: .75rem;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: #14b8a6;
+    box-shadow: 0 0 0 2px #14b8a6;
+}
+
+.card {
+    border-radius: 1rem;
+    border-color: #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .08);
+}
+
+.back {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 44px;
+    margin-bottom: 1rem;
+    padding: 0 1.1rem 0 .85rem;
+    line-height: 1;
+    font-weight: 600;
+    color: #176b45;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    text-decoration: none;
+    transition: background .15s, border-color .15s, color .15s;
+}
+
+.back:hover {
+    color: #105437;
+    background: #f0fdfa;
+    border-color: #176b45;
+    text-decoration: none;
+}
+
+.back:focus-visible {
+    outline: 3px solid #105437;
+    outline-offset: 2px;
+}
+
+/* =========================================================
+   LOGIN PAGE (card layout, rounded inputs, teal button)
+   Scoped to .login-page so it overrides the older .card/.btn rules.
+   ========================================================= */
+
+main:has(.login-page) { max-width: none; margin: 0; padding: 0; }
+
+.login-page {
+    display: flex;
+    justify-content: center;
+    padding: 3rem 1rem;
+    background: #f1f5f9;
+    min-height: calc(100vh - 160px);
+}
+
+.login-page .login-card {
+    width: 100%;
+    max-width: 28rem;
+    align-self: flex-start;
+    margin-top: 2rem;
+    padding: 2rem;
+    background: #ffffff;
+    border-radius: 1rem;
+    box-shadow: 0 20px 25px -5px rgba(0,0,0,.1), 0 8px 10px -6px rgba(0,0,0,.1);
+}
+
+.login-page h1 { margin: 0 0 .25rem; font-size: 1.5rem; color: #1e293b; }
+.login-page .login-sub { margin: 0 0 1.5rem; font-size: .875rem; color: #64748b; }
+.login-page .alert { border-radius: .75rem; font-size: .875rem; }
+.login-page .login-field { margin-bottom: 1rem; }
+.login-page .login-field:last-of-type { margin-bottom: 1.5rem; }
+
+.login-page label {
+    margin-bottom: .25rem;
+    font-size: .875rem;
+    font-weight: 500;
+    color: #334155;
+}
+
+.login-page input[type=text],
+.login-page input[type=password] {
+    width: 100%;
+    min-height: 0;
+    padding: .75rem 1rem;
+    color: #1e293b;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: .75rem;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+.login-page input[type=text]:focus,
+.login-page input[type=password]:focus {
+    outline: none;
+    border-color: #14b8a6;
+    box-shadow: 0 0 0 2px #14b8a6;
+}
+
+.login-page .login-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    width: 100%;
+    padding: .75rem 1rem;
+    font: inherit;
+    font-weight: 600;
+    color: #ffffff;
+    background: #176b45;
+    border: 0;
+    border-radius: .75rem;
+    cursor: pointer;
+    transition: background .2s;
+}
+
+.login-page .login-btn:hover { background: #105437; }
+.login-page .login-btn:disabled { background: #0d9488; cursor: wait; }
+.login-page .login-btn:focus-visible { outline: 3px solid #176b45; outline-offset: 2px; }
+.login-page .login-spinner { width: 1.25rem; height: 1.25rem; animation: login-spin 1s linear infinite; }
+.login-page .login-spinner[hidden] { display: none; }
+
+@keyframes login-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .login-page .login-spinner { animation-duration: 3s; } }
+
+
+
+/* Show/hide password on the login page */
+.login-page .pw-wrap { position: relative; }
+.login-page .pw-wrap input { padding-right: 3.25rem; }
+.login-page .pw-toggle {
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: 3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: #475569;
+    background: transparent;
+    border: 0;
+    border-radius: 0 .75rem .75rem 0;
+    cursor: pointer;
+}
+.login-page .pw-toggle:hover { color: #176b45; }
+.login-page .pw-toggle:focus-visible { outline: 3px solid #105437; outline-offset: -3px; }
+.login-page .pw-toggle svg { width: 1.3rem; height: 1.3rem; }
+.login-page .pw-slash { display: none; }
+.login-page .pw-toggle[aria-pressed="true"] .pw-slash { display: inline; }
+
+
+/* RecordLink document field presentation */
+
+.record-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .45rem;
+    padding: 1rem;
+    margin-bottom: .75rem;
+    border: 1px solid var(--line);
+    border-radius: .75rem;
+    background: var(--surface);
+    overflow-wrap: anywhere;
+}
+
+.record-field strong {
+    color: var(--muted);
+    font-size: .9rem;
+}
+
+.record-field input {
+    width: 100%;
+    min-height: 44px;
+}
+
+.record-field.needs-attention {
+    border-left: 4px solid var(--amber);
+    background: var(--amber-bg);
+}
+
+.field-check {
+    display: block;
+    color: var(--amber);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+@media (min-width: 600px) {
+    .record-field {
+        grid-template-columns: minmax(150px, .7fr) minmax(0, 1.5fr);
+        align-items: center;
+        gap: .75rem 1rem;
+    }
+
+    .record-field .field-check {
+        grid-column: 2;
+    }
+}
+
