@@ -15,7 +15,12 @@ class Config:
     TEMPLATE_DIR = str(BASE_DIR / "template_references")
     DATABASE = str(INSTANCE_DIR / "mohais.db")
     UPLOAD_DIR = str(INSTANCE_DIR / "uploads")         # NOT inside a public folder
-    MAX_CONTENT_LENGTH = 10 * 1024 * 1024              # refuse uploads bigger than 10 MB
+    # Upload limits
+    MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024
+    MAX_BATCH_FILES = 50
+    MAX_BATCH_FILE_BYTES = 10 * 1024 * 1024
+    MAX_BATCH_TOTAL_BYTES = 100 * 1024 * 1024
+    MAX_CONTENT_LENGTH = 110 * 1024 * 1024
 
     # Where Tesseract is installed. Can be overridden with the TESSERACT_CMD environment variable.
     TESSERACT_CMD = os.environ.get("TESSERACT_CMD", r"C:\Program Files\Tesseract-OCR\tesseract.exe")

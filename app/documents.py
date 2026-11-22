@@ -224,6 +224,19 @@ def upload():
 
     data = file.read()
 
+    if len(data) > current_app.config.get(
+        "MAX_UPLOAD_FILE_BYTES",
+        10 * 1024 * 1024,
+    ):
+        record(
+            "upload_rejected",
+            detail="individual upload exceeded the 10 MB file limit",
+        )
+        return _page(
+            "The selected file exceeds the 10 MB limit.",
+            413,
+        )
+
     kind = _identify(data)
 
     if kind is None:
@@ -303,6 +316,437 @@ def upload():
             doc_id=doc_id,
         ),
         303,
+    )
+
+
+
+def _format_upload_size(size):
+    """Format bytes as readable MiB."""
+    return f"{size / (1024 * 1024):.2f} MB"
+
+
+@bp.post("/documents/batch-upload")
+@permission_required("upload")
+def batch_upload():
+    """Validate and process multiple NRC scans independently."""
+
+    source_name = request.form.get("source", "")
+    if source_name not in allowed_sources():
+        record(
+            "batch_upload_rejected",
+            detail="The selected data source is not approved.",
+        )
+        return _page("That data source is not approved yet.", 403)
+
+    engine = request.form.get(
+        "ocr_engine",
+        "paddleocr",
+    ).strip().lower()
+
+    if engine not in OCR_ENGINES:
+        return _page("Please select a valid OCR engine.", 400)
+
+    # Combine individual file selections and folder selections.
+    selected_files = (
+        request.files.getlist("scans")
+        + request.files.getlist("folder_scans")
+    )
+
+    selected_files = [
+        item for item in selected_files
+        if item and item.filename
+    ]
+
+    if not selected_files:
+        return _page("Please select at least one file.", 400)
+
+    max_files = current_app.config["MAX_BATCH_FILES"]
+    max_file_bytes = current_app.config["MAX_BATCH_FILE_BYTES"]
+    max_total_bytes = current_app.config["MAX_BATCH_TOTAL_BYTES"]
+
+    # Reject the entire batch before processing if too many files were selected.
+    if len(selected_files) > max_files:
+        message = (
+            f"Batch rejected: {len(selected_files)} files selected. "
+            f"The maximum allowed is {max_files}. "
+            "No documents were processed."
+        )
+        record("batch_upload_rejected", detail=message)
+        return _page(message, 413)
+
+    # Read the selected files and calculate the actual total size.
+    # The browser-provided file size is not trusted.
+    prepared_files = []
+    total_bytes = 0
+
+    for uploaded_file in selected_files:
+        data = uploaded_file.read()
+        total_bytes += len(data)
+
+        # Discard browser folder paths. Keep only the filename.
+        original_name = (
+            uploaded_file.filename
+            .replace("\\", "/")
+            .rsplit("/", 1)[-1]
+        )[:200]
+
+        prepared_files.append({
+            "name": original_name or "unnamed-file",
+            "data": data,
+            "size": len(data),
+        })
+
+    if total_bytes > max_total_bytes:
+        message = (
+            f"Batch rejected: total selected size is "
+            f"{_format_upload_size(total_bytes)}. "
+            f"The maximum allowed is "
+            f"{_format_upload_size(max_total_bytes)}. "
+            "No documents were processed. "
+            "Reduce the selection and try again."
+        )
+        record("batch_upload_rejected", detail=message)
+        return _page(message, 413)
+
+    db = get_db()
+
+    batch_id = db.execute(
+        """
+        INSERT INTO batches (uploaded_by, status)
+        VALUES (?, 'processing')
+        """,
+        (g.user["id"],),
+    ).lastrowid
+
+    db.commit()
+
+    record(
+        "batch_upload_started",
+        target=f"batch:{batch_id}",
+        detail=(
+            f"files={len(prepared_files)}, "
+            f"total_size={total_bytes}, engine={engine}"
+        ),
+    )
+
+    Path(current_app.config["UPLOAD_DIR"]).mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    seen_hashes = set()
+
+    for item in prepared_files:
+
+        original_name = item["name"]
+        data = item["data"]
+        file_size = item["size"]
+
+        digest = hashlib.sha256(data).hexdigest()
+
+        batch_item_id = db.execute(
+            """
+            INSERT INTO batch_items (
+                batch_id,
+                original_name,
+                status,
+                sha256
+            )
+            VALUES (?, ?, 'pending', ?)
+            """,
+            (batch_id, original_name, digest),
+        ).lastrowid
+
+        db.commit()
+
+        rejection = None
+
+        if file_size > max_file_bytes:
+            rejection = (
+                f"Document rejected: file size is "
+                f"{_format_upload_size(file_size)}. "
+                f"The maximum allowed is "
+                f"{_format_upload_size(max_file_bytes)}."
+            )
+
+        elif digest in seen_hashes:
+            rejection = (
+                "Document rejected: duplicate file detected "
+                "within this batch."
+            )
+
+        else:
+            seen_hashes.add(digest)
+
+        kind = None
+
+        if rejection is None:
+            kind = _identify(data)
+
+            if kind is None:
+                rejection = (
+                    "Document rejected: unsupported or corrupted file. "
+                    "Accepted formats are PNG, JPEG, TIFF and PDF."
+                )
+
+        if rejection is not None:
+            db.execute(
+                """
+                UPDATE batch_items
+                SET status = 'failed', error = ?
+                WHERE id = ?
+                """,
+                (rejection, batch_item_id),
+            )
+            db.commit()
+
+            record(
+                "batch_item_rejected",
+                target=f"batch_item:{batch_item_id}",
+                detail=rejection,
+            )
+            continue
+
+        mime, extension = kind
+        stored_name = uuid.uuid4().hex + extension
+
+        upload_path = (
+            Path(current_app.config["UPLOAD_DIR"])
+            / stored_name
+        )
+
+        try:
+            # Save the original bytes without modifying the scan.
+            with open(upload_path, "xb") as output:
+                output.write(data)
+
+            doc_id = db.execute(
+                """
+                INSERT INTO documents (
+                    source,
+                    original_name,
+                    stored_name,
+                    content_type,
+                    size_bytes,
+                    sha256,
+                    uploaded_by,
+                    ocr_engine,
+                    batch_id
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    source_name,
+                    original_name,
+                    stored_name,
+                    mime,
+                    file_size,
+                    digest,
+                    g.user["id"],
+                    engine,
+                    batch_id,
+                ),
+            ).lastrowid
+
+            db.execute(
+                """
+                UPDATE batch_items
+                SET document_id = ?
+                WHERE id = ?
+                """,
+                (doc_id, batch_item_id),
+            )
+
+            db.commit()
+
+        except Exception as exc:
+            db.rollback()
+
+            try:
+                upload_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+            error_message = (
+                "Document could not be saved: "
+                f"{str(exc)[:200]}"
+            )
+
+            db.execute(
+                """
+                UPDATE batch_items
+                SET status = 'failed', error = ?
+                WHERE id = ?
+                """,
+                (error_message, batch_item_id),
+            )
+            db.commit()
+
+            record(
+                "batch_item_failed",
+                target=f"batch_item:{batch_item_id}",
+                detail=error_message,
+            )
+            continue
+
+        record(
+            "batch_item_uploaded",
+            target=f"document:{doc_id}",
+            detail=f"batch={batch_id}, sha256={digest}",
+        )
+
+        # Process each document independently.
+        try:
+            if engine == "paddleocr":
+                _process_paddle(doc_id, upload_path)
+            else:
+                _process(doc_id, upload_path)
+
+        except Exception as exc:
+            error_message = (
+                f"OCR processing failed: {str(exc)[:250]}"
+            )
+
+            db.execute(
+                """
+                UPDATE documents
+                SET status = 'failed', error = ?
+                WHERE id = ?
+                """,
+                (error_message, doc_id),
+            )
+            db.commit()
+
+            record(
+                "batch_ocr_unexpected_failure",
+                target=f"document:{doc_id}",
+                detail=error_message,
+                system=True,
+            )
+
+        document = db.execute(
+            "SELECT status, error FROM documents WHERE id = ?",
+            (doc_id,),
+        ).fetchone()
+
+        if document and document["status"] == "awaiting_confirmation":
+            item_status = "processed"
+            item_error = None
+        else:
+            item_status = "failed"
+            item_error = (
+                document["error"]
+                if document and document["error"]
+                else "OCR did not produce a record awaiting confirmation."
+            )
+
+        db.execute(
+            """
+            UPDATE batch_items
+            SET status = ?, error = ?
+            WHERE id = ?
+            """,
+            (item_status, item_error, batch_item_id),
+        )
+        db.commit()
+
+    # Calculate the final batch result.
+    counts = db.execute(
+        """
+        SELECT
+            COUNT(*) AS total,
+            SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END)
+                AS processed,
+            SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END)
+                AS failed
+        FROM batch_items
+        WHERE batch_id = ?
+        """,
+        (batch_id,),
+    ).fetchone()
+
+    processed = counts["processed"] or 0
+    failed = counts["failed"] or 0
+
+    if processed == 0:
+        final_status = "failed"
+    elif failed:
+        final_status = "completed_with_errors"
+    else:
+        final_status = "completed"
+
+    db.execute(
+        "UPDATE batches SET status = ? WHERE id = ?",
+        (final_status, batch_id),
+    )
+    db.commit()
+
+    record(
+        "batch_upload_completed",
+        target=f"batch:{batch_id}",
+        detail=(
+            f"total={counts['total']}, "
+            f"processed={processed}, failed={failed}, "
+            f"status={final_status}"
+        ),
+    )
+
+    return redirect(
+        url_for(
+            "documents.batch_results",
+            batch_id=batch_id,
+        ),
+        303,
+    )
+
+
+@bp.get("/documents/batches/<int:batch_id>")
+@permission_required("view_documents")
+def batch_results(batch_id):
+
+    db = get_db()
+
+    batch = db.execute(
+        "SELECT * FROM batches WHERE id = ?",
+        (batch_id,),
+    ).fetchone()
+
+    if batch is None:
+        abort(404)
+
+    items = db.execute(
+        """
+        SELECT
+            bi.*,
+            d.status AS document_status
+        FROM batch_items AS bi
+        LEFT JOIN documents AS d
+            ON d.id = bi.document_id
+        WHERE bi.batch_id = ?
+        ORDER BY bi.id
+        """,
+        (batch_id,),
+    ).fetchall()
+
+    counts = db.execute(
+        """
+        SELECT
+            COUNT(*) AS total,
+            SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END)
+                AS processed,
+            SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END)
+                AS failed
+        FROM batch_items
+        WHERE batch_id = ?
+        """,
+        (batch_id,),
+    ).fetchone()
+
+    return render_template(
+        "batch_results.html",
+        batch=batch,
+        items=items,
+        counts=counts,
     )
 
 

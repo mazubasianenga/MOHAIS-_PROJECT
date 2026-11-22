@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS documents (
     uploaded_by INTEGER NOT NULL REFERENCES users(id),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     confirmed_by INTEGER REFERENCES users(id),
-    confirmed_at TEXT
+    confirmed_at TEXT,
+    batch_id INTEGER REFERENCES batches(id)
 );
 
 CREATE TABLE IF NOT EXISTS batch_items (
@@ -53,9 +54,6 @@ CREATE TABLE IF NOT EXISTS batch_items (
 
 CREATE INDEX IF NOT EXISTS idx_batch_items_batch
 ON batch_items(batch_id);
-
-CREATE INDEX IF NOT EXISTS idx_documents_batch
-ON documents(batch_id);
 
 CREATE TABLE IF NOT EXISTS ocr_results (
     document_id INTEGER PRIMARY KEY REFERENCES documents(id),
@@ -195,6 +193,10 @@ def init_db():
         db.execute(
             "ALTER TABLE documents ADD COLUMN batch_id INTEGER REFERENCES batches(id)"
         )
+
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_documents_batch ON documents(batch_id)"
+    )
 
     if "confirmed_at" not in column_names:
         db.execute(

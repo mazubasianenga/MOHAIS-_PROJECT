@@ -196,6 +196,115 @@
 
     </section>
 
+    <section class="card upload-section batch-upload-section"
+             aria-labelledby="batch-upload-heading">
+
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">BULK DOCUMENT INTAKE</p>
+                <h2 id="batch-upload-heading">Upload Multiple Records</h2>
+            </div>
+        </div>
+
+        <p class="hint">
+            Select multiple NRC scans or choose a folder containing scans.
+            Each document will be processed separately and will require
+            individual human verification before it becomes confirmed.
+        </p>
+
+        <div class="hint">
+            <strong>Batch limits:</strong>
+            Maximum 50 files, 10 MiB per file and 100 MiB total.
+            Accepted formats: PNG, JPEG, TIFF and PDF.
+        </div>
+
+        <form id="batch-upload-form"
+              method="post"
+              action="{{ url_for('documents.batch_upload') }}"
+              enctype="multipart/form-data"
+              data-max-files="{{ config['MAX_BATCH_FILES'] }}"
+              data-max-file-bytes="{{ config['MAX_BATCH_FILE_BYTES'] }}"
+              data-max-total-bytes="{{ config['MAX_BATCH_TOTAL_BYTES'] }}">
+
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-grid">
+
+                <div class="field">
+                    <label for="batch-source">Data Source</label>
+                    <select id="batch-source" name="source" required>
+                        {% for key, label in sources.items() %}
+                        <option value="{{ key }}"
+                                {% if key not in allowed %}disabled{% endif %}>
+                            {{ label }}
+                            {% if key not in allowed %}(Not approved yet){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="batch-ocr-engine">OCR Engine</label>
+                    <select id="batch-ocr-engine" name="ocr_engine" required>
+                        <option value="paddleocr" selected>
+                            PaddleOCR (Recommended)
+                        </option>
+                        <option value="tesseract">Tesseract</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <div class="field">
+                <label for="batch-scans">Select Multiple Files</label>
+                <input id="batch-scans"
+                       type="file"
+                       name="scans"
+                       accept=".png,.jpg,.jpeg,.tif,.tiff,.pdf,image/png,image/jpeg,image/tiff,application/pdf"
+                       multiple>
+                <p class="hint">
+                    You can select several supported files at once.
+                </p>
+            </div>
+
+            <div class="field">
+                <label for="batch-folder-scans">Or Select a Folder</label>
+                <input id="batch-folder-scans"
+                       type="file"
+                       name="folder_scans"
+                       accept=".png,.jpg,.jpeg,.tif,.tiff,.pdf,image/png,image/jpeg,image/tiff,application/pdf"
+                       webkitdirectory
+                       directory
+                       multiple>
+                <p class="hint">
+                    Choose a folder containing NRC scans. The browser will
+                    include supported files found in that folder.
+                </p>
+            </div>
+
+            <div id="batch-selection-summary"
+                 class="hint"
+                 aria-live="polite">
+                No files selected yet.
+            </div>
+
+            <ul id="batch-file-list" class="batch-file-list"></ul>
+
+            <div id="batch-upload-message"
+                 class="hint"
+                 role="status"
+                 aria-live="polite"></div>
+
+            <button class="btn"
+                    type="submit"
+                    data-label="Start batch processing">
+                Start Batch Processing
+            </button>
+
+        </form>
+
+    </section>
+
     {% endif %}
 
 
