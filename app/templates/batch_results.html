@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+
+{% block title %}Batch Processing Results | RecordLink{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">DOCUMENT MANAGEMENT</span>
+            <h1>Batch Processing Results</h1>
+            <p class="page-description">
+                Results for batch #{{ batch['id'] }}.
+                Uploaded on {{ batch['created_at'] }}.
+            </p>
+        </div>
+        <div>
+            {{ status_badge(batch['status']) }}
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <span class="stat-label">Total documents</span>
+            <strong>{{ counts['total'] or 0 }}</strong>
+            <span class="stat-description">Files submitted in this batch</span>
+        </div>
+
+        <div class="stat-card stat-review">
+            <span class="stat-label">Successfully processed</span>
+            <strong>{{ counts['processed'] or 0 }}</strong>
+            <span class="stat-description">Awaiting human confirmation</span>
+        </div>
+
+        <div class="stat-card stat-failed">
+            <span class="stat-label">Failed</span>
+            <strong>{{ counts['failed'] or 0 }}</strong>
+            <span class="stat-description">Could not be processed successfully</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-heading">
+            <div>
+                <h2>Document Results</h2>
+                <p class="hint">
+                    Review the processing outcome of each uploaded file.
+                </p>
+            </div>
+        </div>
+
+        {% if items %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>File name</th>
+                        <th>Processing result</th>
+                        <th>Details</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td>{{ item['original_name'] }}</td>
+
+                        <td>
+                            {% if item['status'] == 'processed' %}
+                                {{ status_badge('processed') }}
+                            {% elif item['status'] == 'failed' %}
+                                {{ status_badge('failed') }}
+                            {% else %}
+                                {{ status_badge(item['status']) }}
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if item['status'] == 'processed' %}
+                                OCR completed. Record is awaiting human confirmation.
+                            {% elif item['error'] %}
+                                {{ item['error'] }}
+                            {% else %}
+                                No additional details available.
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if item['document_id'] and item['status'] == 'processed' %}
+                                <a href="{{ url_for('documents.show', doc_id=item['document_id']) }}">
+                                    Inspect record
+                                </a>
+                            {% else %}
+                                <span class="hint">No record available</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            No document results are available for this batch.
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="table-footer">
+        <span>Each successfully processed record must be reviewed and confirmed individually.</span>
+        <a href="{{ url_for('documents.list_documents') }}">Back to documents</a>
+    </div>
+
+</div>
+{% endblock %}

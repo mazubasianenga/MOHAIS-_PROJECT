@@ -869,6 +869,9 @@ def _process_paddle(doc_id, path):
             )
 
     except Exception as exc:
+        current_app.logger.exception(
+            "PaddleOCR processing failed for document %s", doc_id
+        )
 
         db.execute(
             """
